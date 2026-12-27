@@ -1,0 +1,1850 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f5f1e6" />
+    <title>Stride — Idle Run Club</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #173e3d;
+        --muted: #68817c;
+        --cream: #f5f1e6;
+        --orange: #f6a34c;
+        --cycle: 1s;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e3eae1;
+        color: var(--ink);
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      button {
+        font: inherit;
+      }
+      main {
+        max-width: 520px;
+        min-height: 100vh;
+        margin: auto;
+        padding: 24px 18px max(28px, env(safe-area-inset-bottom));
+        background: var(--cream);
+        box-shadow: 0 0 50px #173e3d18;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      .brand {
+        font-size: 30px;
+        font-weight: 900;
+        letter-spacing: -1.8px;
+        line-height: 1;
+      }
+      .brand span {
+        color: #ed8f3e;
+      }
+      .eyebrow {
+        font-size: 10px;
+        font-weight: 850;
+        letter-spacing: 1.6px;
+        color: var(--muted);
+        text-transform: uppercase;
+        margin-top: 5px;
+      }
+      .header-tag {
+        font-size: 10px;
+        color: #538278;
+        font-weight: 800;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        border: 1px solid #c3d3c9;
+        border-radius: 20px;
+        padding: 8px 10px;
+      }
+      .scene {
+        height: 230px;
+        border-radius: 24px;
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(#a7ded2, #d8eee0 72%);
+        isolation: isolate;
+      }
+      .sun {
+        position: absolute;
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        right: 13%;
+        top: 27px;
+        background: #fff2b8;
+        box-shadow: 0 0 0 12px #fff4c632;
+      }
+      .hill {
+        position: absolute;
+        bottom: 43px;
+        width: 75%;
+        height: 95px;
+        border-radius: 50% 50% 0 0;
+        background: #91cbb4;
+      }
+      .hill.one {
+        left: -22%;
+        transform: rotate(8deg);
+      }
+      .hill.two {
+        right: -25%;
+        height: 73px;
+        background: #72b39d;
+        transform: rotate(-7deg);
+      }
+      .ground {
+        position: absolute;
+        bottom: 0;
+        width: 100%;
+        height: 52px;
+        background: #e4ad73;
+        border-top: 5px solid #f2d3a6;
+      }
+      .ground:after {
+        content: "";
+        position: absolute;
+        top: 24px;
+        left: -100%;
+        width: 300%;
+        height: 3px;
+        background: repeating-linear-gradient(
+          90deg,
+          #f7e6c5 0 38px,
+          transparent 38px 85px
+        );
+        animation: road 1.2s linear infinite;
+      }
+      @keyframes road {
+        to {
+          transform: translateX(85px);
+        }
+      }
+      .scene-label {
+        position: absolute;
+        z-index: 2;
+        top: 17px;
+        left: 17px;
+        background: #ffffffb8;
+        border: 1px solid #ffffff91;
+        border-radius: 20px;
+        padding: 7px 10px;
+        font-size: 10px;
+        font-weight: 850;
+        letter-spacing: 1px;
+      }
+      .scene-label:before {
+        content: "";
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #3aab7e;
+        margin-right: 6px;
+      }
+      .runner {
+        position: absolute;
+        z-index: 2;
+        width: 150px;
+        height: 150px;
+        left: 50%;
+        bottom: 27px;
+        transform: translateX(-50%);
+        overflow: visible;
+        filter: drop-shadow(0 3px 0 #ffffff50);
+      }
+      .limb {
+        transform-box: view-box;
+        animation: swing var(--cycle) ease-in-out infinite alternate;
+      }
+      .arm {
+        transform-origin: 80px 66px;
+      }
+      .leg {
+        transform-origin: 80px 101px;
+      }
+      .reverse {
+        animation-direction: alternate-reverse;
+      }
+      @keyframes swing {
+        from {
+          transform: rotate(-22deg);
+        }
+        to {
+          transform: rotate(22deg);
+        }
+      }
+      .runner-body {
+        animation: bob var(--cycle) ease-in-out infinite alternate;
+      }
+      @keyframes bob {
+        to {
+          transform: translateY(-3px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .limb,
+        .runner-body,
+        .ground:after {
+          animation: none;
+        }
+      }
+      .pace-card {
+        background: #fffdf7;
+        border-radius: 20px;
+        padding: 17px;
+        margin-top: -12px;
+        position: relative;
+        z-index: 3;
+        box-shadow: 0 8px 25px #25463d0c;
+      }
+      .pace-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .small {
+        font-size: 10px;
+        font-weight: 850;
+        letter-spacing: 1.3px;
+        color: var(--muted);
+        text-transform: uppercase;
+      }
+      .pace-name {
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: -0.8px;
+        text-transform: capitalize;
+      }
+      .speed {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .speed strong {
+        font-size: 25px;
+        letter-spacing: -1px;
+      }
+      .speed span {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 700;
+      }
+      .next {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 16px 0 8px;
+        font-size: 12px;
+        font-weight: 750;
+      }
+      .next span:last-child {
+        color: #618b7d;
+        text-align: right;
+      }
+      .bar {
+        height: 9px;
+        background: #e8efea;
+        border-radius: 20px;
+        overflow: hidden;
+      }
+      .fill {
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, #57b590, #b7d978);
+        border-radius: 20px;
+        transition: width 0.3s;
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--muted);
+        margin: 8px 0 0;
+        line-height: 1.4;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .stat {
+        background: #e8eee3;
+        border-radius: 16px;
+        padding: 14px;
+      }
+      .stat.coins {
+        background: #fbe5c8;
+      }
+      .stat-value {
+        display: block;
+        font-size: 23px;
+        font-weight: 900;
+        letter-spacing: -0.7px;
+        margin-top: 3px;
+      }
+      .stat-sub {
+        font-size: 11px;
+        color: #6c837a;
+        font-weight: 650;
+      }
+      .section-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        margin: 24px 2px 10px;
+      }
+      .section-head h2 {
+        font-size: 20px;
+        letter-spacing: -0.6px;
+        margin: 0;
+      }
+      .section-head p {
+        font-size: 11px;
+        color: var(--muted);
+        margin: 0;
+        font-weight: 700;
+      }
+      .shop {
+        display: grid;
+        gap: 8px;
+      }
+      .upgrade {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 12px;
+        border: 1px solid #e4ebe2;
+        background: #fffdf7;
+        border-radius: 16px;
+        padding: 11px;
+        color: var(--ink);
+        cursor: pointer;
+        min-height: 76px;
+        transition:
+          transform 0.12s,
+          border-color 0.12s;
+      }
+      .upgrade:not(:disabled):active {
+        transform: scale(0.98);
+      }
+      .upgrade:not(:disabled) {
+        border-color: #85c7ab;
+      }
+      .upgrade:focus-visible,
+      .reset:focus-visible {
+        outline: 3px solid #e99043;
+        outline-offset: 2px;
+      }
+      .upgrade:disabled {
+        cursor: default;
+      }
+      .icon {
+        width: 45px;
+        height: 45px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        border-radius: 13px;
+        background: #edf4e9;
+        font-size: 23px;
+      }
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+      .info strong {
+        display: block;
+        font-size: 14px;
+      }
+      .info small {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 3px;
+      }
+      .price {
+        flex: none;
+        text-align: center;
+        background: #285c50;
+        color: white;
+        border-radius: 11px;
+        padding: 9px 10px;
+        font-size: 12px;
+        font-weight: 850;
+        min-width: 75px;
+      }
+      .upgrade:disabled .price {
+        background: #e8eee9;
+        color: #92a49d;
+      }
+      .price small {
+        display: block;
+        font-size: 9px;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        margin-top: 2px;
+      }
+      .foot {
+        margin: 22px 2px 0;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .reset {
+        border: 0;
+        background: none;
+        color: #8c6654;
+        padding: 12px 0;
+        text-decoration: underline;
+        cursor: pointer;
+        font-size: 11px;
+      }
+      .notice {
+        display: none;
+        background: #dcf1df;
+        border: 1px solid #badfca;
+        border-radius: 13px;
+        padding: 11px 13px;
+        margin: 0 0 12px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+      .notice.show {
+        display: block;
+      }
+      .runner {
+        --stride-time: calc(var(--cycle) * 1.4);
+      }
+      .stride-body {
+        animation: stride-bob var(--stride-time) ease-in-out infinite;
+      }
+      .thigh,
+      .shin,
+      .stride-arm {
+        transform-box: view-box;
+      }
+      .thigh {
+        transform-origin: 78px 101px;
+        animation: stride-step var(--stride-time) ease-in-out infinite;
+      }
+      .shin {
+        transform-origin: 78px 121px;
+        animation: stride-knee var(--stride-time) ease-in-out infinite;
+      }
+      .stride-arm {
+        transform-origin: 80px 66px;
+        animation: stride-arms var(--stride-time) ease-in-out infinite;
+      }
+      .back,
+      .back-arm {
+        opacity: 0.65;
+      }
+      .front,
+      .front .shin,
+      .front-arm {
+        animation-delay: calc(var(--stride-time) * -0.5);
+      }
+      @keyframes stride-step {
+        0%,
+        100% {
+          transform: rotate(calc(-1 * var(--stride-angle, 27deg)));
+        }
+        50% {
+          transform: rotate(var(--stride-angle, 27deg));
+        }
+      }
+      @keyframes stride-knee {
+        0%,
+        30%,
+        100% {
+          transform: rotate(0deg);
+        }
+        60% {
+          transform: rotate(42deg);
+        }
+        75% {
+          transform: rotate(32deg);
+        }
+      }
+      @keyframes stride-arms {
+        0%,
+        100% {
+          transform: rotate(24deg);
+        }
+        50% {
+          transform: rotate(-24deg);
+        }
+      }
+      @keyframes stride-bob {
+        0%,
+        50%,
+        100% {
+          transform: translateY(4px);
+        }
+        25%,
+        75% {
+          transform: translateY(0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .stride-body,
+        .thigh,
+        .shin,
+        .stride-arm {
+          animation: none;
+        }
+        .back {
+          transform: rotate(-20deg);
+        }
+        .front {
+          transform: rotate(20deg);
+        }
+        .back-arm {
+          transform: rotate(20deg);
+        }
+        .front-arm {
+          transform: rotate(-20deg);
+        }
+      } /* Seamlessly scrolling parallax scenery */
+      .hill {
+        left: 0;
+        right: auto;
+        width: 100%;
+        border-radius: 0;
+        transform: none;
+        background-color: transparent;
+        background-repeat: repeat-x;
+      }
+      .hill.one {
+        left: 0;
+        height: 95px;
+        transform: none;
+        background-image: radial-gradient(
+          ellipse 230px 95px at 180px 100%,
+          #91cbb4 99%,
+          transparent 100%
+        );
+        background-size: 360px 100%;
+      }
+      .hill.two {
+        right: auto;
+        left: 0;
+        height: 73px;
+        transform: none;
+        background-color: transparent;
+        background-image: radial-gradient(
+          ellipse 280px 73px at 220px 100%,
+          #72b39d 99%,
+          transparent 100%
+        );
+        background-size: 440px 100%;
+        background-position: -220px 0;
+      }
+      .ground:after {
+        animation: none;
+        transform: translateX(var(--road-offset, 0px));
+      }
+    #boost-card button:disabled { opacity: 0.5; cursor: not-allowed; }
+  /* The scene's atmosphere is cosmetic; it never changes pace or rewards. */
+.scene .sun { transition: background 3s, box-shadow 3s, transform 3s; }
+.scene[data-time="dawn"] .sun, .scene[data-time="dusk"] .sun { transform: translateY(18px); background: #ffd49a; }
+.scene[data-time="night"] .sun { background: transparent; box-shadow: inset -14px -6px 0 1px #e5eff2; }
+.scene[data-time="night"] .hill, .scene[data-time="night"] .ground { filter: brightness(.82) saturate(.8); }
+.weather-stars { position: absolute; inset: 0 0 42% 0; z-index: 1; pointer-events: none; opacity: 0; background-image: radial-gradient(circle, #f9f6dc 1px, transparent 2px), radial-gradient(circle, #f9f6dc 1px, transparent 2px); background-size: 47px 37px, 71px 53px; background-position: 12px 6px, 29px 18px; transition: opacity 3s; }
+.scene[data-time="night"] .weather-stars { opacity: .8; }
+.weather-cloud { position: absolute; z-index: 1; pointer-events: none; top: 38px; left: 25%; width: 72px; height: 20px; border-radius: 30px; background: #edf3ef; opacity: 0; transition: opacity 2s; }
+.weather-cloud:before, .weather-cloud:after { content: ""; position: absolute; bottom: 5px; border-radius: 50%; background: inherit; }
+.weather-cloud:before { width: 30px; height: 30px; left: 12px; }
+.weather-cloud:after { width: 38px; height: 38px; right: 8px; }
+.weather-cloud.second { left: 66%; top: 72px; transform: scale(.7); }
+.scene:not([data-weather="clear"]) .weather-cloud { opacity: .78; }
+.scene[data-time="night"] .weather-cloud { background: #b8c9d1; }
+.weather-precip { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 1s; }
+.scene[data-weather="rain"] .weather-precip, .scene[data-weather="snow"] .weather-precip { opacity: .75; background-size: 42px 80px, 63px 120px; animation: weather-fall 1s linear infinite; }
+.scene[data-weather="rain"] .weather-precip { background-image: radial-gradient(ellipse 1px 7px at 8px 10px, #e1f1fa 98%, transparent), radial-gradient(ellipse 1px 6px at 30px 35px, #d2eaf5 98%, transparent); }
+.scene[data-weather="snow"] .weather-precip { background-image: radial-gradient(circle 2px at 8px 10px, white 98%, transparent), radial-gradient(circle 3px at 30px 35px, #f4fbff 98%, transparent); animation-duration: 6s; }
+@keyframes weather-fall { from { background-position: 0 0, 17px 16px; } to { background-position: 0 80px, 17px 136px; } }
+.weather-badge { position: absolute; z-index: 4; top: 17px; right: 12px; padding: 7px 9px; border-radius: 20px; background: #ffffffe0; color: #173e3d; font-size: 10px; font-weight: 800; letter-spacing: .3px; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .weather-precip { animation: none !important; } .weather-stars, .weather-cloud, .scene .sun { transition: none; } }
+/* Tint the existing pace-dependent sky without covering the scenery. */
+.weather-sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; background-image: linear-gradient(transparent, #ffffff55 72%); background-color: #a7ded2; opacity: 0; transition: background-color 4s, opacity 4s; }
+.scene[data-time="dawn"] .weather-sky { background-color: #e7aeb2; opacity: .85; }
+.scene[data-time="dusk"] .weather-sky { background-color: #a484b0; opacity: .9; }
+.scene[data-time="night"] .weather-sky { background-color: #263e5c; opacity: .96; }
+@media (prefers-reduced-motion: reduce) { .weather-sky { transition: none; } }
+.weather-stars { z-index: 0; } .hill { z-index: 1; }
+</style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <div class="brand">STRIDE<span>.</span></div>
+          <div class="eyebrow">Idle run club</div>
+        </div>
+        <div class="header-tag">Keep moving ↗</div>
+      </header>
+      <div id="notice" class="notice" role="status"></div>
+      <section class="scene" aria-label="A stick figure moving along a track">
+        <div class="weather-sky" aria-hidden="true"></div>
+        <div class="sun"></div>
+        <div class="hill one"></div>
+        <div class="hill two"></div>
+        <div class="ground"></div>
+        <div class="scene-label">
+          <span id="shoe-label">Starter shoes</span>
+        </div>
+        <svg
+          class="shoe-preview"
+          aria-hidden="true"
+          viewBox="70 125 28 23"
+          style="
+            position: absolute;
+            z-index: 2;
+            top: 52px;
+            left: 17px;
+            width: 78px;
+            height: 56px;
+            padding: 5px;
+            background: #fff9;
+            border-radius: 12px;
+          "
+          fill="none"
+          stroke="#173e3d"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            class="shoe-body"
+            d="M74 141 Q82 140 91 141 L92 144 L74 144 Z"
+            fill="var(--shoe-color,#c58a54)"
+            stroke-width="1.4"
+          />
+          <path d="M74 143 H91" stroke="#f5f1e6" stroke-width="2" />
+          <path
+            d="M78 138 L81 142 L85 139"
+            stroke="var(--shoe-detail,#913e31)"
+            stroke-width="1.6"
+          /></svg
+        ><svg class="runner" viewBox="0 0 160 160" aria-hidden="true">
+          <g
+            class="stride-body"
+            fill="none"
+            stroke="#173e3d"
+            stroke-width="5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <g class="thigh back">
+              <path d="M78 101 L78 121" />
+              <g class="shin">
+                <path d="M78 121 L78 138" />
+                <path
+                  class="shoe-body"
+                  d="M74 136 L81 136 L84 139 L90 140 Q92 141 91 144 L74 144 Z"
+                  fill="var(--shoe-color,#678b82)"
+                  stroke="#173e3d"
+                  stroke-width="1.4"
+                />
+                <path d="M74 143 H91" stroke="#f5f1e6" stroke-width="2" />
+                <path
+                  d="M79 138 L84 140"
+                  stroke="var(--shoe-detail,#e8f1ea)"
+                  stroke-width="1.6"
+                />
+              </g>
+            </g>
+            <g class="stride-arm back-arm"><path d="M80 66 L76 82 L85 91" /></g>
+            <path d="M81 55 L78 101" />
+            <circle cx="84" cy="39" r="16" fill="#fff6d9" />
+            <path d="M99 39 L103 42 L99 44" fill="#fff6d9" stroke-width="3" />
+            <path d="M92 36 L92 36" stroke-width="4" />
+            <g class="thigh front">
+              <path d="M78 101 L78 121" />
+              <g class="shin">
+                <path d="M78 121 L78 138" />
+                <path
+                  class="shoe-body"
+                  d="M74 136 L81 136 L84 139 L90 140 Q92 141 91 144 L74 144 Z"
+                  fill="var(--shoe-color,#678b82)"
+                  stroke="#173e3d"
+                  stroke-width="1.4"
+                />
+                <path d="M74 143 H91" stroke="#f5f1e6" stroke-width="2" />
+                <path
+                  d="M79 138 L84 140"
+                  stroke="var(--shoe-detail,#e8f1ea)"
+                  stroke-width="1.6"
+                />
+              </g>
+            </g>
+            <g class="stride-arm front-arm">
+              <path d="M80 66 L76 82 L85 91" />
+            </g>
+          </g>
+        </svg>
+      </section>
+      <section class="pace-card" aria-label="Pace and benchmark">
+        <div class="pace-head">
+          <div>
+            <div class="small">Benchmark pace (weather only)</div>
+            <div id="pace" class="pace-name">Walking</div>
+          </div>
+          <div class="speed">
+            <strong id="speed">1</strong> <span>m/s</span>
+          </div>
+        </div>
+        <div class="next">
+          <span>Next benchmark</span><span id="next">Jogging · 2.5 m/s</span>
+        </div>
+        <div
+          class="bar"
+          role="progressbar"
+          id="progress"
+          aria-label="Progress to next speed benchmark"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div class="fill" id="fill"></div>
+        </div>
+        <p class="hint">
+          Buy upgrades to pick up the pace and unlock the next benchmark.
+        </p>
+      </section>
+      <section class="stats" aria-label="Your stats">
+        <div class="stat coins">
+          <div class="small">Coins</div>
+          <span class="stat-value" id="coins">0</span
+          ><span class="stat-sub">Earn coins by moving</span>
+        </div>
+        <div class="stat">
+          <div class="small">Distance</div>
+          <span class="stat-value" id="distance">0 m</span
+          ><span class="stat-sub">Every step counts</span>
+        </div>
+      </section>
+        <section id="boost-card" aria-label="Speed boost" style="margin:16px 0;padding:16px;border-radius:16px;background:#dce9df;color:#214742"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><strong>2× Speed Boost</strong><span id="boost-status" style="font-size:12px;font-weight:700">Not active</span></div><p style="font-size:13px;line-height:1.4;margin:8px 0 12px">Watch a rewarded ad for 30 minutes at double speed. Or unlock double speed forever with no ads.</p><div style="display:grid;gap:8px"><button id="boost-ad" type="button" style="padding:11px;border:0;border-radius:10px;background:#214742;color:white;font-weight:700">Watch ad · 30 min</button><button id="boost-buy" type="button" style="padding:11px;border:1px solid #214742;border-radius:10px;background:white;color:#214742;font-weight:700">Unlock forever · $5</button><button id="boost-restore" type="button" style="padding:9px;border:0;background:transparent;color:#214742;text-decoration:underline">Restore purchase</button></div><p id="boost-message" role="status" style="font-size:12px;line-height:1.4;margin:8px 0 0"></p></section>
+<section aria-label="Weather clothing shop"><div class="section-head"><h2>Weather clothing</h2><p>Protection applies automatically, even while away</p></div><p class="hint" id="weather-impact"></p><div class="shop"><button type="button" class="upgrade" id="rain-gear" style="justify-content:space-between"><span><strong>Rain jacket</strong><br><small>Rain penalty: 25% to 5%</small></span><span id="rain-price">10K coins</span></button><button type="button" class="upgrade" id="snow-gear" style="justify-content:space-between"><span><strong>Winter coat</strong><br><small>Snow penalty: 40% to 10%</small></span><span id="snow-price">25K coins</span></button></div></section>
+      <div class="section-head">
+        <h2>Speed shop</h2>
+        <p>Invest in your stride</p>
+      </div>
+      <p class="hint" id="shoe-info" style="margin: 0 0 10px">
+        New shoes every 10 levels.
+      </p>
+      <div class="shop" id="shop"></div>
+      <p class="foot">
+        You move and earn automatically, even while away (up to 8 hours).
+        Benchmarks award bonus coins. Your progress saves in this browser on
+        this device.
+      </p>
+      <button class="reset" id="reset" type="button">Reset progress</button>
+    </main>
+    <script>
+      "use strict";
+      const KEY = "stride-idle-v1",
+        LIMIT = 8 * 3600,
+        $ = (id) => document.getElementById(id);
+      const upgrades = [
+        { name: "Shoe Upgrade", icon: "👟", base: 15, growth: 1.45, gain: 0.6 },
+        { name: "Stride Length", icon: "⚡", base: 60, growth: 1.57, gain: 2 },
+        {
+          name: "Caffeine Intake",
+          icon: "☕",
+          base: 250,
+          growth: 1.68,
+          gain: 7,
+        },
+      ];
+      const tiers = [
+        ["Walking", 1],
+        ["Jogging", 2.5],
+        ["Running", 5],
+        ["Sprinting", 10],
+        ["Blazing", 20],
+        ["Supersonic", 40],
+        ["Warp speed", 80],
+        ["Cosmic", 160],
+      ];
+      const fresh = () => ({
+        coins: 0,
+        distance: 0,
+        levels: [0, 0, 0],
+        awarded: 0,
+        last: Date.now(),
+      });
+      let state = fresh(),
+        storageOK = true;
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (
+          s &&
+          Number.isFinite(s.coins) &&
+          s.coins >= 0 &&
+          Number.isFinite(s.distance) &&
+          s.distance >= 0 &&
+          Array.isArray(s.levels) &&
+          s.levels.length === 3 &&
+          s.levels.every((n) => Number.isInteger(n) && n >= 0 && n <= 500) &&
+          Number.isInteger(s.awarded) &&
+          s.awarded >= 0 &&
+          s.awarded <= 512 &&
+          Number.isFinite(s.last)
+        ) {
+          state = s;
+        }
+      } catch (e) {
+        storageOK = false;
+      }
+      function shoeBoost(n) {
+        return Math.pow(1.5, Math.floor((n + 1) / 10));
+      }
+      function shoeTotal(level) {
+        let total = 0;
+        for (let n = 0; n < level; n++)
+          total += upgrades[0].gain * Math.pow(1.15, n) * shoeBoost(n);
+        return total;
+      }
+      function runningPace() {
+        return upgrades.reduce(
+          (sum, u, i) =>
+            sum +
+            (i === 0
+              ? shoeTotal(state.levels[0])
+              : (u.gain * (Math.pow(1.15, state.levels[i]) - 1)) / 0.15),
+          1,
+        );
+      }
+      function scooterPace() {
+        return 1e40 * (1 + 0.125 * state.batteryLevels[0]);
+      }
+      function carSpec() { return [{name:"Beat-up Car",speed:1.25e43,drive:180,fuel:20}, {name:"Mid-range Sedan",speed:2e43,drive:240,fuel:20,cost:1e47}, {name:"High-end Car",speed:4e43,drive:300,fuel:20,cost:1e48}, {name:"Race Car",speed:1e44,drive:360,fuel:20,cost:1e49}][Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0))]; }
+      function pace() {
+        if (state.car === true) return state.carFueling ? 0 : carSpec().speed;
+          if (state.roadScooter === true) return state.roadFueling ? 0 : 1e43;
+                  return state.scooter === true && !state.charging
+          ? scooterPace()
+          : runningPace();
+      }
+      function tier(i) {
+        return tiers[i] || ["Beyond " + (i - 7), 160 * Math.pow(2, i - 7)];
+      }
+      function paceLabel(v) {
+        return v < 1.5
+          ? "Light walk"
+          : v < 2
+            ? "Quick pace"
+            : v < 2.5
+              ? "Power walking"
+              : v < 5
+                ? "Jogging"
+                : v < 10
+                  ? "Running"
+                  : "Sprinting";
+      }
+      function rank(v) {
+        let i = 0;
+        while (i < 512 && v >= tier(i + 1)[1]) i++;
+        return i;
+      }
+      function fmt(n) {
+        if (n >= 1e18) return n.toExponential(2);
+        if (n < 1000) return Math.floor(n).toLocaleString();
+        const a = ["K", "M", "B", "T", "Qa"];
+        let i = -1;
+        while (n >= 1000 && i < a.length - 1) {
+          n /= 1000;
+          i++;
+        }
+        return n.toFixed(n < 10 ? 1 : 0).replace(/\.0$/, "") + a[i];
+      }
+      function fixed(n) {
+        return n < 1000 ? n.toFixed(2).replace(/\.?0+$/, "") : fmt(n);
+      }
+      function message(t) {
+        $("notice").textContent = t;
+        $("notice").classList.add("show");
+      }
+      function batteryCapacity() {
+        return state.batteryBase * Math.pow(1.5, state.batteryLevels[2]);
+      }
+      function batteryRate() {
+        return (state.batteryBase / 20) * Math.pow(1.4, state.batteryLevels[1]);
+      }
+      function initBattery() {
+        if (state.scooter !== true) return;
+        if (
+          !Array.isArray(state.batteryLevels) ||
+          state.batteryLevels.length !== 3 ||
+          !state.batteryLevels.every(
+            (n) => Number.isInteger(n) && n >= 0 && n <= 100,
+          )
+        )
+          state.batteryLevels = [0, 0, 0];
+        if (state.batteryBase !== 6e41) {
+          if (
+            Number.isFinite(state.battery) &&
+            Number.isFinite(state.batteryBase) &&
+            state.batteryBase > 0
+          )
+            state.battery = (state.battery / state.batteryBase) * 6e41;
+          state.batteryBase = 6e41;
+        }
+        const cap = batteryCapacity();
+        if (!Number.isFinite(state.battery) || state.battery < 0) {
+          state.battery = cap;
+          state.charging = false;
+        }
+        state.battery = Math.min(state.battery, cap);
+        if (typeof state.charging !== "boolean")
+          state.charging = state.battery <= 0;
+        if (state.battery <= 0) state.charging = true;
+        if (state.battery >= cap) state.charging = false;
+      }
+      function travel(seconds) {
+        if (state.car === true) { const spec = carSpec(), cycle = spec.drive + spec.fuel; const phase = Number.isFinite(state.carPhase) && state.carPhase >= 0 && state.carPhase < cycle ? state.carPhase : 0; const end = phase + seconds; const moving = Math.floor(end / cycle) * spec.drive + Math.min(end % cycle, spec.drive) - Math.min(phase, spec.drive); state.carPhase = end % cycle; state.carFueling = state.carPhase >= spec.drive; return moving * spec.speed; }
+          if (state.roadScooter === true) { const phase = Number.isFinite(state.roadPhase) && state.roadPhase >= 0 && state.roadPhase < 140 ? state.roadPhase : 0; const end = phase + seconds; const moving = Math.floor(end / 140) * 120 + Math.min(end % 140, 120) - Math.min(phase, 120); state.roadPhase = end % 140; state.roadFueling = state.roadPhase >= 120; return moving * 1e43; }
+                  if (state.scooter !== true) return pace() * seconds;
+        initBattery();
+        const run = runningPace(),
+          ride = scooterPace(),
+          cap = batteryCapacity(),
+          rate = batteryRate();
+        let meters = 0;
+        while (seconds > 0) {
+          if (!state.charging && state.battery >= cap) {
+            const cycle = cap / ride + cap / rate,
+              cycles = Math.floor(seconds / cycle);
+            if (cycles > 0) {
+              meters += cycles * (cap + (run * cap) / rate);
+              seconds = Math.max(0, seconds - cycles * cycle);
+              if (!seconds) break;
+            }
+          }
+          if (state.charging) {
+            const duration = (cap - state.battery) / rate;
+            if (seconds >= duration) {
+              meters += run * duration;
+              seconds -= duration;
+              state.battery = cap;
+              state.charging = false;
+            } else {
+              meters += run * seconds;
+              state.battery += rate * seconds;
+              seconds = 0;
+            }
+          } else {
+            const duration = state.battery / ride;
+            if (seconds >= duration) {
+              meters += state.battery;
+              seconds -= duration;
+              state.battery = 0;
+              state.charging = true;
+            } else {
+              const distance = ride * seconds;
+              meters += distance;
+              state.battery -= distance;
+              seconds = 0;
+            }
+          }
+        }
+        return meters;
+      }
+function routeSpeed() { return state.route === "trail" && state.distance >= 500 ? 0.85 : 1; } function routeCoins() { return state.route === "trail" && state.distance >= 500 ? 1.5 : 1; }
+      if (state.scooter === true) initBattery();
+      let lastTick = Date.now(),
+        lastSaved = lastTick;
+      const away = Math.min(LIMIT, Math.max(0, (lastTick - state.last) / 1000));
+      if (away >= 2) {
+    const earned = boostTravel(away, state.last) * routeSpeed(), coinsEarned = earned * routeCoins();
+    window.strideRecap = { away, elapsed: Math.max(0, (lastTick - state.last) / 1000), earned , coinsEarned};
+        state.coins += coinsEarned;
+        state.distance += earned;
+        message(
+          "Welcome back! You covered " +
+            fmt(earned) +
+            " m and earned " +
+            fmt(coinsEarned) +
+            " coins while away.",
+        );
+      }
+      if (!storageOK)
+        message(
+          "Saving is unavailable in this browser. Your progress may not persist.",
+        );
+    function weatherAt(ms) { return ["clear", "cloudy", "rain", "clear", "snow", "cloudy"][Math.floor(ms / 90000) % 6]; }
+    function weatherFactor(ms) { const weather = weatherAt(ms); return weather === "rain" ? (state.rainJacket === true ? 0.95 : 0.75) : weather === "snow" ? (state.winterCoat === true ? 0.9 : 0.6) : 1; }
+    function weatherTravel(seconds, start) { let end = start + seconds * 1000, meters = 0; while (start < end) { const next = Math.min(end, (Math.floor(start / 90000) + 1) * 90000); if (next <= start) break; meters += travel((next - start) / 1000) * weatherFactor(start); start = next; } return meters; }
+    function boostTravel(seconds, start) { const boosted = state.permanentBoost === true ? seconds : Math.max(0, Math.min(seconds, ((Number(state.boostUntil) || 0) - start) / 1000)); return 2 * weatherTravel(boosted, start) + weatherTravel(seconds - boosted, start + boosted * 1000); }
+          function advance() {
+        const now = Date.now(),
+          seconds = Math.min(LIMIT, Math.max(0, (now - lastTick) / 1000)),
+          meters = boostTravel(seconds, lastTick) * routeSpeed();
+        state.distance += meters;
+        state.coins += meters * routeCoins();
+        lastTick = now;
+      }
+      function save() {
+  if (window.strideImporting) return;
+        state.last = lastTick;
+        lastSaved = lastTick;
+        try {
+          localStorage.setItem(KEY, JSON.stringify(state));
+        } catch (e) {
+          if (storageOK) {
+            storageOK = false;
+            message(
+              "Saving is unavailable in this browser. Your progress may not persist.",
+            );
+          }
+        }
+      }
+      function cost(i) {
+        return Math.ceil(
+          upgrades[i].base * Math.pow(upgrades[i].growth, state.levels[i]),
+        );
+      }
+      function gain(i) {
+        return (
+          upgrades[i].gain *
+          Math.pow(1.15, state.levels[i]) *
+          (i === 0 ? shoeBoost(state.levels[i]) : 1)
+        );
+      }
+      function reward() {
+        const r = rank(pace());
+        let bonus = 0;
+        for (let i = state.awarded + 1; i <= r; i++)
+          bonus += 25 * Math.pow(2, i - 1);
+        if (bonus) {
+          state.coins += bonus;
+          message(
+            "New benchmark: " +
+              fixed(tier(r)[1]) +
+              " m/s" +
+              "! +" +
+              fmt(bonus) +
+              " bonus coins.",
+          );
+        }
+        state.awarded = Math.max(state.awarded, r);
+      }
+      const buttons = upgrades.map((u, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "upgrade";
+        b.addEventListener("click", () => {
+          advance();
+          const c = cost(i);
+          if (state.levels[i] < 500 && state.coins >= c) {
+            state.coins -= c;
+            state.levels[i]++;
+            reward();
+            save();
+          }
+          render();
+        });
+        $("shop").appendChild(b);
+        return b;
+      });
+      const shoeNames = [
+        "Beach Flip-Flops",
+        "Holey Sneakers",
+        "Canvas Cruisers",
+        "Road Runners",
+        "Cloud Cushions",
+        "Sprint Spikes",
+        "Aero Racers",
+        "Turbo Trainers",
+        "Rocket Soles",
+        "Starlight Striders",
+      ];
+      function shoeName(t) {
+        return (
+          shoeNames[t] ||
+          [
+            "Solar",
+            "Lunar",
+            "Comet",
+            "Nova",
+            "Nebula",
+            "Aurora",
+            "Meteor",
+            "Orbit",
+            "Galaxy",
+            "Cosmic",
+          ][(t - 10) % 10] +
+            " " +
+            ["Blazers", "Racers", "Boosters", "Gliders", "Vanguards"][
+              Math.floor((t - 10) / 10)
+            ]
+        );
+      }
+      function renderShoes() {
+        const l = state.levels[0],
+          t = Math.floor(l / 10),
+          k = Math.min(t, 9),
+          colors = [
+            "#c58a54",
+            "#928b7c",
+            "#648e83",
+            "#e07346",
+            "#73aaa5",
+            "#d4a236",
+            "#557fc4",
+            "#b45c9a",
+            "#e87850",
+            "#efbf4f",
+          ],
+          bodies = [
+            "M74 141 Q82 140 91 141 L92 144 L74 144 Z",
+            "M74 136 L80 136 L83 139 L90 140 Q92 141 91 144 L74 144 Z",
+            "M74 135 L80 135 L83 138 L90 140 Q92 141 91 144 L74 144 Z",
+            "M74 136 L80 134 L84 138 L90 139 Q93 140 92 144 L74 144 Z",
+            "M73 136 L81 134 L84 138 L91 139 Q94 141 92 145 L74 145 Z",
+            "M74 135 L81 133 L84 138 L91 139 L93 143 L91 144 L74 144 Z",
+            "M73 136 L80 132 L84 137 L91 139 L94 142 L92 144 L74 144 Z",
+            "M73 133 L81 130 L83 136 L91 139 L94 142 L92 145 L74 145 Z",
+            "M72 136 L80 130 L84 136 L91 138 L95 142 L92 145 L73 145 Z",
+            "M72 133 L80 128 L84 135 L92 137 L96 141 L93 145 L73 145 Z",
+          ],
+          details = [
+            "M78 138 L81 142 L85 139",
+            "M80 139 h.1 M87 141 h.1",
+            "M79 138 l3 1 M80 140 l3 1",
+            "M78 139 l4 2 l5-2",
+            "M77 139 Q82 137 88 141",
+            "M79 136 l3 2 M80 139 l3 2",
+            "M77 140 Q82 135 89 139",
+            "M77 133 L80 135 L77 138 M81 139 H88",
+            "M76 136 L81 132 L84 138 L90 139",
+            "M76 134 L80 131 L83 136 L90 138 M77 140 H89",
+          ];
+        const s = document.querySelector(".scene");
+        s.style.setProperty(
+          "--shoe-color",
+          t < 10 ? colors[k] : "hsl(" + ((155 + t * 37) % 360) + ",75%,52%)",
+        );
+        s.style.setProperty(
+          "--shoe-detail",
+          k === 0
+            ? "#913e31"
+            : k === 1
+              ? "#49463e"
+              : k >= 8
+                ? "#fff3a4"
+                : "#fff5df",
+        );
+        document.querySelectorAll(".shoe-body").forEach((e) => {
+          e.setAttribute("d", t > 9 && t % 2 ? bodies[8] : bodies[k]);
+          const sole = e.nextElementSibling,
+            detail = sole.nextElementSibling;
+          sole.setAttribute(
+            "d",
+            k === 5
+              ? "M74 143 H92 M77 145 l-1 1 M88 145 l-1 1"
+              : k >= 4
+                ? "M74 143 Q83 145 92 143"
+                : "M74 143 H91",
+          );
+          detail.setAttribute("d", details[k]);
+          detail.setAttribute("stroke-width", k === 1 ? "2.5" : "1.6");
+          e.style.filter = t >= 8 ? "drop-shadow(0 0 2px #fff0a0)" : "none";
+        });
+        document.getElementById("shoe-label").textContent =
+          l === 0 ? "Barefoot" : shoeName(t);
+        if (l === 0) {
+          s.style.setProperty("--shoe-color", "#f5d3a8");
+          s.style.setProperty("--shoe-detail", "#bf8b67");
+          document.querySelectorAll(".shoe-body").forEach((e) => {
+            e.setAttribute(
+              "d",
+              "M76 136 L80 136 Q80 140 84 141 L92 143 Q95 144 94 145 L76 145 Q74 144 76 136 Z",
+            );
+            e.nextElementSibling.setAttribute("d", "M76 145 Q85 146 94 145");
+            e.nextElementSibling.nextElementSibling.setAttribute(
+              "d",
+              "M90 142 L90 144 M92 143 L92 145",
+            );
+          });
+        }
+        document.getElementById("shoe-info").textContent =
+          l === 0
+            ? "Barefoot · First shoes: Beach Flip-Flops at Lv 1"
+            : "Shoes Lv " +
+              l +
+              " · " +
+              (l >= 500
+                ? "Max level"
+                : "Next: " + shoeName(t + 1) + " at Lv " + (t + 1) * 10) +
+              " · Shoe gains grow 1.5x every 10 levels.";
+      }
+      function render() {
+        renderShoes();
+        document
+          .querySelector(".scene")
+          .style.setProperty(
+            "--stride-angle",
+            27 + 2 * Math.min(state.levels[1], 8) + "deg",
+          );
+        const v = pace() * weatherFactor(Date.now()),
+          r = rank(v),
+          cur = tier(r),
+          next = tier(r + 1),
+          pct = Math.max(
+            0,
+            Math.min(100, ((v - cur[1]) / (next[1] - cur[1])) * 100),
+          );
+        $("pace").textContent =
+          state.scooter === true && !state.charging
+            ? "Scootering"
+            : paceLabel(v);
+        $("speed").textContent = fixed(v);
+        $("next").textContent = fixed(next[1]) + " m/s";
+        $("fill").style.width = pct + "%";
+        $("progress").setAttribute("aria-valuenow", Math.round(pct));
+        $("coins").textContent = fmt(state.coins);
+        $("distance").textContent =
+          state.distance < 1000
+            ? fmt(state.distance) + " m"
+            : fixed(state.distance / 1000) + " km";
+        document.documentElement.style.setProperty(
+          "--cycle",
+          Math.max(0.22, 1 / Math.sqrt(v)) + "s",
+        );
+        const colors = [
+          "#a7ded2",
+          "#b4dfe4",
+          "#b8d7ed",
+          "#c9c7f0",
+          "#e8c9e6",
+          "#f3cfbc",
+          "#f3dfa9",
+          "#c9d4f5",
+        ];
+        document.querySelector(".scene").style.background =
+          "linear-gradient(" + colors[Math.min(r, 7)] + ",#d8eee0 72%)";
+        buttons.forEach((b, i) => {
+          const u = upgrades[i],
+            c = cost(i),
+            max = state.levels[i] >= 500;
+          b.disabled = max || state.coins < c;
+          b.innerHTML =
+            '<span class="icon">' +
+            (i === 0 ? shoeCardIcon() : u.icon) +
+            '</span><span class="info"><strong>' +
+            cardTitle(i, u.name) +
+            "</strong><small>Lv " +
+            state.levels[i] +
+            " · +" +
+            fixed(gain(i)) +
+            ' m/s</small></span><span class="price">' +
+            (max ? "MAX" : fmt(c)) +
+            "<small>" +
+            (max ? "" : "coins") +
+            "</small></span>";
+        });
+      }
+      function shoeCardIcon() {
+        const scene = document.querySelector(".scene"),
+          svg = scene.querySelector(".shoe-preview").cloneNode(true);
+        svg.removeAttribute("style");
+        svg.style.cssText = "width:34px;height:28px;overflow:visible";
+        svg.style.setProperty(
+          "--shoe-color",
+          scene.style.getPropertyValue("--shoe-color"),
+        );
+        svg.style.setProperty(
+          "--shoe-detail",
+          scene.style.getPropertyValue("--shoe-detail"),
+        );
+        return svg.outerHTML;
+      }
+      function cardTitle(i, name) {
+        return (
+          (i === 0 && state.levels[0] === 0 ? "Buy Shoes" : name) +
+          (i === 0
+            ? '<small style="font-weight:400">Current: ' +
+              $("shoe-label").textContent +
+              "</small>"
+            : "")
+        );
+      }
+      $("reset").addEventListener("click", () => {
+        if (confirm("Reset all your Stride progress? This cannot be undone.")) {
+          state = fresh();
+          lastTick = Date.now();
+          $("notice").classList.remove("show");
+          save();
+          render();
+        }
+      });
+      document.addEventListener("visibilitychange", () => {
+        advance();
+        save();
+        if (!document.hidden) render();
+      });
+      window.addEventListener("beforeunload", () => {
+        advance();
+        save();
+      });
+      const scooterButton = document.createElement("button");
+      scooterButton.type = "button";
+      scooterButton.className = "upgrade";
+      $("shop").appendChild(scooterButton);
+      const scene = document.querySelector(".scene"),
+        runner = scene.querySelector(".runner");
+      const scooterArt = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      scooterArt.setAttribute("viewBox", "0 0 160 160");
+      scooterArt.setAttribute("aria-hidden", "true");
+      scooterArt.style.cssText =
+        "position:absolute;z-index:2;width:160px;height:160px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
+      scooterArt.innerHTML =
+        '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><circle cx="48" cy="136" r="7" fill="#173e3d"/><circle cx="125" cy="136" r="7" fill="#173e3d"/><path d="M48 128 H125 L116 75 H130" fill="none" stroke-width="5"/><path d="M49 128 H125" stroke="#f6a34c" stroke-width="7"/><circle cx="80" cy="31" r="14" fill="#fff6e9" stroke-width="4"/><path d="M80 46 L76 89 M78 55 L99 73 L116 75 M76 89 L65 120 L79 124 M76 89 L91 119 L105 124" fill="none" stroke-width="5"/><path d="M65 123 H81 M91 123 H108" stroke="var(--shoe-color)" stroke-width="7"/></g>';
+      scene.appendChild(scooterArt);
+      const scooterCost = Math.ceil(15 * Math.pow(1.45, 500));
+      const baseRender = render;
+      render = function () {
+        baseRender();
+        const owned = state.scooter === true,
+          unlocked = state.levels[0] >= 500;
+        scooterButton.disabled =
+          owned || !unlocked || state.coins < scooterCost;
+        scooterButton.style.display = scooterButton.disabled ? "none" : "";
+        scooterButton.innerHTML =
+          '<span class="icon">🛴</span><span class="info"><strong>Scooter</strong><small>' +
+          (owned
+            ? "Owned · independent speed"
+            : unlocked
+              ? "independent speed · one-time upgrade"
+              : "Unlock after max shoes · independent speed") +
+          '</small></span><span class="price">' +
+          (owned
+            ? "OWNED"
+            : unlocked
+              ? scooterCost.toExponential(2)
+              : "LOCKED") +
+          "<small>" +
+          (unlocked && !owned ? "coins" : "") +
+          "</small></span>";
+        runner.style.display = owned ? "none" : "";
+        scooterArt.style.display = owned ? "block" : "none";
+        scene.setAttribute(
+          "aria-label",
+          owned
+            ? "A stick figure riding a scooter along a track"
+            : "A stick figure moving along a track",
+        );
+      };
+      scooterButton.addEventListener("click", () => {
+        advance();
+        if (
+          state.levels[0] >= 500 &&
+          !state.scooter &&
+          state.coins >= scooterCost
+        ) {
+          state.coins -= scooterCost;
+          state.scooter = true;
+          initBattery();
+          reward();
+          save();
+          render();
+        }
+      });
+      const carriedScooter = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "g",
+      );
+      carriedScooter.innerHTML =
+        '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><path d="M57 55 Q47 56 47 66 L48 91 Q49 101 59 102 L71 98 L72 60 Z" fill="#dbe5d5" stroke-width="2.5"/><path d="M70 61 L80 66 M70 87 L78 92" fill="none" stroke="#6e8b7c" stroke-width="3"/><path d="M54 62 L55 96" fill="none" stroke="#f6a34c" stroke-width="6"/><path d="M61 96 L63 63 M59 62 L68 62" fill="none" stroke-width="3"/><circle cx="54" cy="61" r="4.5" fill="#173e3d"/><circle cx="55" cy="97" r="4.5" fill="#173e3d"/><circle cx="54" cy="61" r="1.4" fill="#fff6d9" stroke="none"/><circle cx="55" cy="97" r="1.4" fill="#fff6d9" stroke="none"/><circle cx="61" cy="96" r="2" fill="#fff6d9" stroke-width="1.5"/></g>';
+      (runner.querySelector(".stride-body") || runner).prepend(carriedScooter);
+      const batteryPanel = document.createElement("section");
+      batteryPanel.style.cssText =
+        "background:#fffdf7;border-radius:20px;padding:16px;margin:14px 0;box-shadow:0 8px 25px #25463b0c";
+      $("shop").parentNode.insertBefore(
+        batteryPanel,
+        $("shop").parentNode.querySelector(":scope > .section-head"),
+      );
+      const batteryNames = [
+          "Battery Output",
+          "Battery Charge Speed",
+          "Battery Capacity",
+        ],
+        batteryIcons = ["⚡", "🔌", "🔋"],
+        batteryButtons = batteryNames.map(() => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "upgrade";
+          $("shop").appendChild(b);
+          return b;
+        });
+      function batteryCost(i) {
+        return Math.ceil(
+          scooterCost * 0.1 * Math.pow(1.6, state.batteryLevels[i]),
+        );
+      }
+      batteryButtons.forEach((b, i) =>
+        b.addEventListener("click", () => {
+          advance();
+          if (
+            state.scooter === true &&
+            state.batteryLevels[i] < 100 &&
+            state.coins >= batteryCost(i)
+          ) {
+            state.coins -= batteryCost(i);
+            state.batteryLevels[i]++;
+            reward();
+            save();
+          }
+          render();
+        }),
+      );
+      const scooterRender = render;
+      render = function () {
+        scooterRender();
+        const owned = state.scooter === true,
+          charging = owned && state.charging;
+        carriedScooter.style.display = charging ? "" : "none";
+        batteryPanel.style.display = owned ? "" : "none";
+        batteryButtons.forEach((b) => (b.style.display = owned ? "" : "none"));
+        if (charging) {
+          runner.style.display = "";
+          scooterArt.style.display = "none";
+          scene.setAttribute(
+            "aria-label",
+            "A stick figure running with a charging scooter on his back",
+          );
+        }
+        if (!owned) return;
+        const cap = batteryCapacity(),
+          rate = batteryRate(),
+          pct = Math.max(
+            0,
+            Math.min(100, Math.floor((100 * state.battery) / cap)),
+          );
+        batteryPanel.innerHTML =
+          '<div class="pace-head"><strong>Scooter battery</strong><strong>' +
+          pct +
+          '%</strong></div><div class="hint">' +
+          (charging
+            ? "Running · scooter charging on his back"
+            : "Riding · battery in use") +
+          '</div><div class="bar" role="progressbar" aria-label="Scooter battery charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+          pct +
+          '"><div class="fill" style="width:' +
+          pct +
+          '%"></div></div><div class="hint">' +
+          (charging
+            ? "Rides again when fully charged"
+            : "Runs while the battery recharges") +
+          "</div>";
+        const details = [
+          fmt(scooterPace()) +
+            " m/s scooter speed · +" +
+            fmt(1.25e39) +
+            " m/s next",
+          fmt(rate) + " m/s charge · +40% next",
+          fmt(cap) + " m range · +50% next",
+        ];
+        batteryButtons.forEach((b, i) => {
+          const level = state.batteryLevels[i],
+            maxed = level >= 100,
+            cost = batteryCost(i);
+          b.disabled = maxed || state.coins < cost;
+          const signature = level + ":" + cost + ":" + details[i];
+          if (b.dataset.signature !== signature)
+            b.innerHTML =
+              '<span class="icon">' +
+              batteryIcons[i] +
+              '</span><span class="info"><strong>' +
+              batteryNames[i] +
+              "</strong><small>Lv " +
+              level +
+              " · " +
+              details[i] +
+              '</small></span><span class="price">' +
+              (maxed ? "MAX" : fmt(cost)) +
+              "<small>" +
+              (maxed ? "" : "coins") +
+              "</small></span>";
+          b.dataset.signature = signature;
+        });
+      };
+      const hills = scene.querySelectorAll(".hill"),
+        reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let roadX = 0,
+        farX = 0,
+        nearX = 0,
+        lastFrame = performance.now();
+      function animateScenery(now) {
+        const dt = Math.min(Math.max(0, (now - lastFrame) / 1000), 0.1);
+        lastFrame = now;
+        if (!document.hidden && !reducedMotion.matches) {
+          const rate = pace() <= 0 ? 0 : Math.min(
+            500,
+            60 * (1 + 0.45 * Math.log2(Math.max(1, pace()))),
+          );
+          roadX = (roadX + rate * dt) % 85;
+          farX = (farX + rate * 0.12 * dt) % 360;
+          nearX = (nearX + rate * 0.22 * dt) % 440;
+          scene.style.setProperty("--road-offset", -roadX + "px");
+          hills[0].style.backgroundPosition = -farX + "px 0";
+          hills[1].style.backgroundPosition = -220 - nearX + "px 0";
+        }
+        requestAnimationFrame(animateScenery);
+      }
+        const roadCost = 1e44;
+        const roadButton = document.createElement("button");
+        roadButton.type = "button"; roadButton.className = "upgrade"; $("shop").appendChild(roadButton);
+        const roadPanel = document.createElement("section");
+        roadPanel.style.cssText = "background:#fffdf7;border-radius:20px;padding:16px;margin:14px 0;box-shadow:0 8px 25px #25463b0c";
+        batteryPanel.before(roadPanel);
+        const roadArt = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        roadArt.setAttribute("viewBox", "0 0 160 160"); roadArt.setAttribute("aria-hidden", "true");
+        roadArt.style.cssText = "position:absolute;z-index:2;width:160px;height:160px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
+        roadArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="fuel-pump"><rect x="4" y="93" width="18" height="32" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="7" y="97" width="12" height="8" rx="1" fill="#79c7b4" stroke-width="1"/><path d="M22 101 Q28 101 28 111 L28 119" fill="none" stroke-width="2"/></g><circle cx="44" cy="132" r="12" fill="#173e3d"/><circle cx="120" cy="132" r="12" fill="#173e3d"/><circle cx="44" cy="132" r="5" fill="#dbe5d5"/><circle cx="120" cy="132" r="5" fill="#dbe5d5"/><path d="M30 114 Q30 95 48 93 H67 Q76 93 78 110 H103 L110 83 Q113 75 122 77 Q131 78 132 87 V116 Q132 124 122 126 H44 Q31 126 30 114 Z" fill="#79c7b4" stroke-width="3"/><path d="M37 109 Q40 99 53 99 H66 Q70 99 72 106 L73 120 H43 Q37 119 37 109 Z" fill="#a8e2d4" stroke-width="2"/><path d="M48 92 H72" stroke-width="6"/><path d="M111 77 L108 64 H101" fill="none" stroke-width="4"/><circle cx="129" cy="85" r="4" fill="#fff6c9" stroke-width="2"/><circle cx="65" cy="44" r="12" fill="#fff6d9" stroke-width="3"/><path d="M54 42 Q56 29 66 30 Q75 30 77 40 Z" fill="#f6a34c" stroke-width="2"/><path d="M65 58 L63 83 M65 64 L83 73 L104 67 M63 83 L81 94 L93 110 L101 110" fill="none" stroke-width="6"/></g>';
+        scene.appendChild(roadArt);
+        roadButton.addEventListener("click", () => { advance(); if (state.scooter === true && state.roadScooter !== true && state.coins >= roadCost) { state.coins -= roadCost; state.roadScooter = true; state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
+        const electricRender = render;
+        render = function() {
+        electricRender();
+        const owned = state.roadScooter === true;
+        roadButton.style.display = state.scooter === true && !owned ? "" : "none";
+        roadButton.disabled = state.coins < roadCost;
+        roadButton.innerHTML = '<span class="icon">🛵</span><span class="info"><strong>Road Scooter</strong><small>1e43 m/s · rides 2 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(roadCost) + '<small>coins</small></span>';
+        roadPanel.style.display = owned ? "" : "none"; roadArt.style.display = owned ? "block" : "none";
+          $("next").previousElementSibling.textContent = owned && state.roadFueling ? "Resumes at" : "Next benchmark";
+          if (owned && state.roadFueling) $("next").textContent = fixed(1e43) + " m/s";
+          $("progress").style.display = owned && state.roadFueling ? "none" : "";
+                  if (!owned) return;
+        batteryPanel.style.display = "none"; batteryButtons.forEach(b => b.style.display = "none");
+        runner.style.display = "none"; scooterArt.style.display = "none"; carriedScooter.style.display = "none";
+        roadArt.querySelector(".fuel-pump").style.display = state.roadFueling ? "" : "none";
+        scene.setAttribute("aria-label", state.roadFueling ? "Road scooter stopped for fuel" : "A stick figure riding a road scooter");
+        $("pace").textContent = state.roadFueling ? "Fueling" : "Road scootering";
+        const phase = state.roadPhase || 0;
+        const pct = state.roadFueling ? (phase - 120) / 20 * 100 : (120 - phase) / 120 * 100;
+        const remaining = Math.ceil(state.roadFueling ? 140 - phase : 120 - phase);
+        roadPanel.innerHTML = '<strong>Road scooter fuel</strong><p style="margin:6px 0">' + (state.roadFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p>';
+        roadPanel.innerHTML += '<div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#2da88d;width:' + pct + '%"></div></div>';
+        };
+        const carCost = 1e46;
+        const carButton = document.createElement("button");
+        carButton.type = "button"; carButton.className = "upgrade"; roadButton.after(carButton);
+        const carArt = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        carArt.setAttribute("viewBox", "0 0 200 140"); carArt.setAttribute("aria-hidden", "true");
+        carArt.style.cssText = "position:absolute;z-index:2;width:200px;height:140px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
+        carArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="car-pump"><rect x="2" y="64" width="20" height="48" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="6" y="69" width="12" height="9" fill="#79c7b4"/><path d="M22 72 Q29 72 28 85 L26 95" fill="none" stroke-width="2"/></g><path d="M36 96 L42 80 L65 76 L82 53 L126 52 L146 76 L175 80 Q185 82 187 93 L187 108 L36 108 Z" fill="#ba7659" stroke-width="3"/><path d="M69 76 L84 57 L105 57 L105 76 Z M110 57 L124 57 L141 76 L110 76 Z" fill="#c3dfd2" stroke-width="2"/><circle cx="96" cy="65" r="6" fill="#fff6d9" stroke-width="2"/><path d="M96 71 L99 76 M99 74 L106 72 M130 58 L126 64 L131 67 L127 72" fill="none" stroke-width="2"/><path d="M109 79 L109 103 M114 82 L122 82 M40 97 L52 97 M177 89 L185 90" fill="none" stroke-width="2"/><path d="M48 85 l9 -3 l5 4 l-3 4 l-10 1 Z M134 91 l8 -3 l7 3 l-3 5 l-10 -1 Z" fill="#8b4f3d" stroke="none"/><path d="M72 95 l9 2 M74 99 l5 1 M154 83 l7 2" stroke="#e3a883" stroke-width="2"/><circle cx="63" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="156" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="63" cy="109" r="5" fill="#c4bfa5"/><circle cx="156" cy="109" r="5" fill="#8f9d91"/><path d="M33 105 L40 105 M184 105 L192 105" stroke="#697f76" stroke-width="4"/></g>';
+        scene.appendChild(carArt);
+        carButton.addEventListener("click", () => { advance(); if (state.roadScooter === true && state.car !== true && state.coins >= carCost) { state.coins -= carCost; state.car = true; state.carPhase = 0; state.carFueling = false; state.roadFueling = false; reward(); save(); } render(); });
+        const roadRender = render;
+        render = function() {
+        roadRender();
+        const owned = state.car === true;
+        carButton.style.display = state.roadScooter === true && !owned ? "" : "none";
+        carButton.disabled = state.coins < carCost;
+        carButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>Beat-up Car</strong><small>1.25e43 m/s · drives 3 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(carCost) + '<small>coins</small></span>';
+        carArt.style.display = owned ? "block" : "none";
+        if (!owned) return;
+        roadArt.style.display = "none"; roadPanel.style.display = "";
+        carArt.querySelector(".car-pump").style.display = state.carFueling ? "" : "none";
+        scene.setAttribute("aria-label", state.carFueling ? "Beat-up car stopped for fuel" : "A stick figure driving a beat-up car");
+        $("pace").textContent = state.carFueling ? "Fueling" : "Driving";
+        $("next").previousElementSibling.textContent = state.carFueling ? "Resumes at" : "Next benchmark";
+        if (state.carFueling) $("next").textContent = fixed(1.25e43 * ((state.permanentBoost === true || Number(state.boostUntil) > Date.now()) ? 2 : 1)) + " m/s";
+        $("progress").style.display = state.carFueling ? "none" : "";
+        const phase = state.carPhase || 0, pct = state.carFueling ? (phase - 180) / 20 * 100 : (180 - phase) / 180 * 100, remaining = Math.ceil(state.carFueling ? 200 - phase : 180 - phase);
+        roadPanel.innerHTML = '<strong>Beat-up car fuel</strong><p style="margin:6px 0">' + (state.carFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p><div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#7da88d;width:' + pct + '%"></div></div>';
+        };
+const carOffers = [{name:"Mid-range Sedan",speed:2e43,drive:240,cost:1e47}, {name:"High-end Car",speed:4e43,drive:300,cost:1e48}, {name:"Race Car",speed:1e44,drive:360,cost:1e49}];
+const nextCarButton = document.createElement("button"); nextCarButton.type = "button"; nextCarButton.className = "upgrade"; carButton.after(nextCarButton);
+nextCarButton.addEventListener("click", () => { advance(); const level = Number.isInteger(state.carTier) ? state.carTier : 0, offer = carOffers[level]; if (state.car === true && offer && state.coins >= offer.cost) { state.coins -= offer.cost; state.carTier = level + 1; state.carPhase = 0; state.carFueling = false; reward(); save(); } render(); });
+const tierArt = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tierArt.setAttribute("viewBox", "0 0 200 140"); tierArt.setAttribute("aria-hidden", "true"); tierArt.style.cssText = carArt.style.cssText; scene.appendChild(tierArt);
+const pumpMarkup = carArt.querySelector(".car-pump").outerHTML;
+let drawnCarTier = 0;
+const previousCarRender = render;
+render = function() {
+  previousCarRender();
+  const owned = state.car === true, level = owned ? Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0)) : 0, offer = carOffers[level];
+  nextCarButton.style.display = owned && offer ? "" : "none";
+  if (offer) { nextCarButton.disabled = state.coins < offer.cost; nextCarButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s · drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>coins</small></span>'; }
+  if (!owned || level === 0) { tierArt.style.display = "none"; return; }
+  const spec = carSpec(); carArt.style.display = "none"; tierArt.style.display = "block";
+  if (drawnCarTier !== level) {
+    const bodies = ["", "M27 98 L29 88 Q32 79 46 77 L63 74 L74 55 Q78 51 88 51 H119 Q132 51 144 74 L164 78 Q174 80 176 92 L176 103 H27 Z", "M24 99 Q26 87 40 82 L65 76 Q79 54 92 53 H116 Q132 53 148 78 L170 83 Q178 87 178 99 L176 103 H24 Z", "M21 99 Q24 87 41 82 L67 79 L83 64 Q90 59 111 60 L130 62 L151 80 L170 84 Q179 88 180 99 L180 103 H21 Z"];
+    const paints = ["", "#6597a8", "#4c5068", "#d94b39"], detail = level === 3 ? '<path d="M28 82 L26 71 H47 L49 80 M113 83 L126 83 L120 99 H107 Z" fill="#f7e9c0"/><text x="125" y="96" font-size="12" fill="#fff" stroke="none" font-weight="bold">7</text>' : level === 2 ? '<path d="M35 91 H166 M129 83 H137" fill="none" stroke="#d5c494"/>' : '<path d="M33 94 H170 M125 83 H133" fill="none" stroke="#dcebe6"/>';
+    tierArt.innerHTML = pumpMarkup + '<g stroke="#173e3d" stroke-width="3" stroke-linejoin="round"><path d="' + bodies[level] + '" fill="' + paints[level] + '"/><path d="M70 76 L81 62 H111 Q119 62 128 76 Z" fill="#c6e2df"/><path d="M109 62 L111 76" fill="none"/><circle cx="99" cy="68" r="5" fill="#f6e6bf"/><path d="M99 73 L99 76" fill="none"/>' + detail + '<path d="M165 88 H175 M27 90 H36" stroke="#f8e4aa"/><circle cx="55" cy="103" r="13" fill="#26383b"/><circle cx="55" cy="103" r="6" fill="#c4d3cb"/><circle cx="151" cy="103" r="13" fill="#26383b"/><circle cx="151" cy="103" r="6" fill="#c4d3cb"/></g>';
+    drawnCarTier = level;
+    }
+    const pump = tierArt.querySelector(".car-pump"); pump.setAttribute("stroke", "#173e3d"); pump.setAttribute("stroke-linecap", "round"); pump.style.display = state.carFueling ? "" : "none";
+    scene.setAttribute("aria-label", state.carFueling ? spec.name + " stopped for fuel" : "A stick figure driving a " + spec.name);
+    if (state.carFueling) $("next").textContent = fixed(spec.speed * ((state.permanentBoost === true || Number(state.boostUntil) > Date.now()) ? 2 : 1)) + " m/s";
+    const phase = state.carPhase || 0, pct = state.carFueling ? (phase - spec.drive) / spec.fuel * 100 : (spec.drive - phase) / spec.drive * 100, remaining = Math.ceil(state.carFueling ? spec.drive + spec.fuel - phase : spec.drive - phase);
+    roadPanel.innerHTML = '<strong>' + spec.name + ' fuel</strong><p style="margin:6px 0">' + (state.carFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p><div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#7da88d;width:' + pct + '%"></div></div>';
+
+};
+              // Android bridge: reward only after earned callback; purchases must be verified and acknowledged by Play Billing.
+              const boostBridge = window.StrideMonetization, boostAd = $("boost-ad"), boostBuy = $("boost-buy"), boostRestore = $("boost-restore"), boostMessage = $("boost-message");
+              let boostBusy = false, boostPrice = "";
+              const boostActive = () => state.permanentBoost === true || Number(state.boostUntil) > Date.now();
+              const boostRenderBase = render;
+              render = function () { boostRenderBase(); const on = boostActive(); $("boost-status").textContent = state.permanentBoost === true ? "Forever" : on ? Math.ceil((state.boostUntil - Date.now()) / 60000) + " min left" : "Not active"; if (on) { $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * 2); if (!state.roadScooter && !(state.scooter && !state.charging)) $("pace").textContent = paceLabel(pace() * weatherFactor(Date.now()) * 2); if (state.roadScooter && state.roadFueling) $("next").textContent = fixed(2e43) + " m/s"; } boostAd.hidden = state.permanentBoost === true; boostBuy.hidden = state.permanentBoost === true; boostAd.disabled = boostBusy || on || typeof boostBridge?.showRewardedAd !== "function"; boostBuy.disabled = boostBusy || !boostPrice || typeof boostBridge?.purchasePermanentBoost !== "function"; boostRestore.disabled = boostBusy || typeof boostBridge?.restorePermanentBoost !== "function"; boostBuy.textContent = boostPrice ? "Unlock forever · " + boostPrice : "Unlock forever · $5"; };
+              function applyBoostPurchase(result) { if (!result || result.verified !== true || typeof result.owned !== "boolean") return false; advance(); state.permanentBoost = result.owned; if (result.owned) state.boostUntil = 0; save(); return true; }
+              async function restoreBoost() { if (typeof boostBridge?.restorePermanentBoost !== "function") return "Purchase restore unavailable."; try { const result = await boostBridge.restorePermanentBoost(); return applyBoostPurchase(result) ? (result.owned ? "Purchase restored." : "No purchase found.") : "Could not verify purchase."; } catch (e) { return "Could not restore purchase."; } }
+              if (!boostBridge) boostMessage.textContent = "Android rewarded ads and Play Billing are not set up yet.";
+              if (typeof boostBridge?.getProductDetails === "function") Promise.resolve().then(() => boostBridge.getProductDetails()).then(details => { if (details && typeof details.formattedPrice === "string") boostPrice = details.formattedPrice; render(); }).catch(() => {});
+              if (boostBridge) restoreBoost().then(() => render());
+              boostAd.addEventListener("click", async () => { if (boostBusy || boostActive() || typeof boostBridge?.showRewardedAd !== "function") return; boostBusy = true; boostMessage.textContent = ""; render(); try { const result = await boostBridge.showRewardedAd(); if (result && result.rewarded === true) { advance(); state.boostUntil = Date.now() + 1800000; save(); boostMessage.textContent = "Double speed is active for 30 minutes."; } else boostMessage.textContent = "Ad not completed; no boost granted."; } catch (e) { boostMessage.textContent = "Ad unavailable. Try again later."; } finally { boostBusy = false; render(); } });
+              boostBuy.addEventListener("click", async () => { if (boostBusy || !boostPrice || typeof boostBridge?.purchasePermanentBoost !== "function") return; boostBusy = true; boostMessage.textContent = ""; render(); try { const result = await boostBridge.purchasePermanentBoost(); boostMessage.textContent = result?.owned === true && applyBoostPurchase(result) ? "Double speed unlocked." : "Purchase not verified or not completed."; } catch (e) { boostMessage.textContent = "Purchase unavailable. Try again later."; } finally { boostBusy = false; render(); } });
+              boostRestore.addEventListener("click", async () => { if (boostBusy) return; boostBusy = true; render(); boostMessage.textContent = await restoreBoost(); boostBusy = false; render(); });
+              $("reset").addEventListener("click", () => { if (boostBridge) setTimeout(() => restoreBoost().then(() => render()), 0); });
+              requestAnimationFrame(animateScenery);
+      render();
+      save();
+      setInterval(() => {
+        if (document.hidden) return;
+        advance();
+        render();
+        if (Date.now() - lastSaved >= 5000) save();
+      }, 250);
+    // Cosmetic atmosphere follows elapsed time, even while the game is closed.
+    (() => {
+      const landscape = document.querySelector(".scene");
+      landscape.insertAdjacentHTML("beforeend", '<div class="weather-stars" aria-hidden="true"></div><div class="weather-cloud" aria-hidden="true"></div><div class="weather-cloud second" aria-hidden="true"></div><div class="weather-precip" aria-hidden="true"></div><div class="weather-badge"></div>');
+      const badge = landscape.querySelector(".weather-badge");
+      const times = ["dawn", "day", "dusk", "night"], conditions = ["clear", "cloudy", "rain", "clear", "snow", "cloudy"];
+      const display = (word) => word[0].toUpperCase() + word.slice(1);
+      function updateAtmosphere() {
+        const now = Date.now(), time = times[Math.floor(now / 60000) % times.length], weather = conditions[Math.floor(now / 90000) % conditions.length];
+        if (landscape.dataset.time === time && landscape.dataset.weather === weather) return;
+        landscape.dataset.time = time; landscape.dataset.weather = weather;
+        badge.textContent = display(time) + " · " + display(weather);
+        badge.setAttribute("aria-label", badge.textContent + " (cosmetic)");
+      }
+      updateAtmosphere();
+      setInterval(updateAtmosphere, 1000);
+    })();
+(() => {
+const clothes = [["rain","rainJacket",10000],["snow","winterCoat",25000]];
+clothes.forEach(([id,key,cost]) => $(id+"-gear").onclick = () => { advance(); if (state[key] !== true && state.coins >= cost) { state.coins -= cost; state[key] = true; save(); render(); } });
+setInterval(() => {
+const n = Date.now(), w = weatherAt(n), p = Math.round((1 - weatherFactor(n)) * 100);
+$("weather-impact").textContent = "Current: " + w + ": " + (p ? "-" + p + "% pace and coins" : "no penalty");
+const badge = document.querySelector(".weather-badge");
+badge.textContent = ["Dawn","Day","Dusk","Night"][Math.floor(n / 60000) % 4] + " - " + w[0].toUpperCase() + w.slice(1) + (p ? " -" + p + "%" : "");
+badge.setAttribute("aria-label", badge.textContent + (p ? " pace penalty" : " without pace penalty"));
+clothes.forEach(([id,key,cost]) => {
+$(id+"-gear").disabled = state[key] === true || state.coins < cost;
+$(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " coins";
+});
+}, 250);
+})();
+</script>
+<style>
+.hint, .stat-sub, .section-head p, .info small, .foot { font-size: 14px; line-height: 1.45; }
+.insight { color: #34564f; font-size: 14px; line-height: 1.45; margin: 6px 0 12px; }
+.upgrade-insight { padding: 3px 12px 8px; margin: 0; }
+.save-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.save-tools button { padding: 10px 14px; border: 1px solid #85c7ab; border-radius: 10px; background: #fffdf7; color: #173e3d; cursor: pointer; }
+.recap { background: #dce9df; border-radius: 12px; padding: 12px; margin: 12px 0; }
+</style>
+<script>
+(() => {
+  const shop = $("shop"), shoe = $("shoe-info"), boost = $("boost-card");
+  boost.before(shoe.previousElementSibling, shoe, shop);
+  const note = (name) => { const p = document.createElement("p"); p.className = name; return p; };
+  const rate = note("insight"), goal = note("insight"), weather = note("insight"), billing = note("insight");
+  document.querySelector(".stats").after(rate);
+  $("progress").after(goal);
+  $("weather-impact").after(weather);
+  boost.append(billing);
+  const details = buttons.map((b) => {
+    const wrap = document.createElement("div"), p = note("insight upgrade-insight");
+    b.before(wrap); wrap.append(b, p); return p;
+  });
+  const duration = (s) => { if (!Number.isFinite(s)) return "unknown"; if (s < 60) return Math.ceil(s) + "s"; const m = Math.ceil(s / 60); return m < 60 ? m + "m" : Math.floor(m / 60) + "h " + (m % 60) + "m"; };
+  const target = (i) => 1000 * Math.pow(10, i);
+  if (!Number.isInteger(state.distanceGoal) || state.distanceGoal < 0 || state.distanceGoal > 300) {
+    state.distanceGoal = 0;
+    while (state.distanceGoal < 300 && state.distance >= target(state.distanceGoal)) state.distanceGoal++;
+    save();
+  }
+  if (window.strideRecap) {
+    const r = window.strideRecap, recap = note("recap");
+    recap.textContent = "Welcome back! Away " + duration(r.elapsed) + "; counted " + duration(r.away) + " (8h cap). Earned " + fmt(r.coinsEarned) + " coins and covered " + fmt(r.earned) + " m.";
+    rate.after(recap);
+  }
+  billing.textContent = "Estimates use current weather and boost. Vehicle phases and weather can change income.";
+  function updateInsights() {
+    const now = Date.now(), factor = weatherFactor(now), mult = state.permanentBoost === true || Number(state.boostUntil) > now ? 2 : 1;
+    const income = pace() * factor * mult * routeSpeed() * routeCoins();
+    rate.textContent = "Current income: " + fixed(income) + " coins/s. Estimates assume this rate stays constant.";
+    let bonus = 0;
+    while (state.distanceGoal < 300 && state.distance >= target(state.distanceGoal)) {
+      bonus += target(state.distanceGoal) * 0.1;
+      state.distanceGoal++;
+    }
+    if (bonus > 0 && Number.isFinite(state.coins + bonus)) { state.coins += bonus; message("Distance milestone reached! +" + fmt(bonus) + " coins."); save(); }
+    goal.textContent = state.distanceGoal >= 300 ? "Distance milestones complete!" : "Next distance goal: " + fmt(target(state.distanceGoal)) + " m - reward " + fmt(target(state.distanceGoal) * 0.1) + " coins.";
+    const next = (Math.floor(now / 90000) + 1) * 90000;
+    weather.textContent = "Next weather: " + weatherAt(next) + " in " + duration((next - now) / 1000) + ". Rain slows pace and coins by 25% (5% with jacket); snow by 40% (10% with coat).";
+    details.forEach((p, i) => {
+      if (state.levels[i] >= 500) { p.textContent = "Maximum level"; return; }
+      const c = cost(i), g = gain(i) * factor * mult * routeSpeed() * routeCoins();
+      const eta = c <= state.coins ? "ready" : income > 0 ? duration((c - state.coins) / income) : "waiting for movement";
+      p.textContent = "Afford: " + eta + " | +" + fixed(g) + " coins/s while running | running payback: " + duration(c / g);
+    });
+  }
+  updateInsights(); setInterval(updateInsights, 250);
+  const tools = document.createElement("div");
+  tools.className = "save-tools";
+  tools.innerHTML = '<button type="button" id="stride-export">Export save</button><button type="button" id="stride-import">Import save</button><button type="button" id="stride-restore">Restore previous save</button><input type="file" accept=".json,application/json" hidden>';
+  boost.after(tools);
+  const file = tools.querySelector("input");
+  const validSave = s => s && typeof s === "object" && !Array.isArray(s) &&
+    Number.isFinite(s.coins) && s.coins >= 0 && Number.isFinite(s.distance) && s.distance >= 0 &&
+    Array.isArray(s.levels) && s.levels.length === 3 && s.levels.every(n => Number.isInteger(n) && n >= 0 && n <= 500) &&
+    Number.isInteger(s.awarded) && s.awarded >= 0 && s.awarded <= 512 && Number.isFinite(s.last) && s.last >= 0;
+  tools.querySelector("#stride-export").onclick = () => {
+    try {
+      advance(); save();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(state)], {type: "application/json"}));
+      const a = document.createElement("a"); a.href = url; a.download = "stride-idle-save.json";
+      tools.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { message("Could not export save."); }
+  };
+  function replaceSave(raw) {
+    const s = JSON.parse(raw);
+    if (!validSave(s)) throw new Error("Invalid save");
+    if (!confirm("Replace current progress? A previous save will be kept.")) return;
+    advance(); save();
+    try {
+      localStorage.setItem(KEY + "-backup", JSON.stringify(state));
+      window.strideImporting = true;
+      localStorage.setItem(KEY, JSON.stringify(s));
+      location.reload();
+    } catch (e) { window.strideImporting = false; message("Could not replace save; current progress is unchanged."); }
+  }
+  tools.querySelector("#stride-import").onclick = () => file.click();
+  file.onchange = async () => {
+    const chosen = file.files[0]; file.value = "";
+    if (!chosen) return;
+    try {
+      if (chosen.size > 1000000) throw new Error("File too large");
+      replaceSave(await chosen.text());
+    } catch (e) { message("Invalid or unreadable save file."); }
+  };
+  tools.querySelector("#stride-restore").onclick = () => {
+    try {
+      const raw = localStorage.getItem(KEY + "-backup");
+      if (!raw) { message("No previous save to restore."); return; }
+      replaceSave(raw);
+    } catch (e) { message("Could not restore previous save."); }
+  };
+
+})();
+</script>
+<style>
+.fun-card { margin: 14px 0; padding: 16px; border-radius: 16px; background: #f6f1e6; color: #173e3d; }
+.fun-card h2 { margin: 0 0 8px; font-size: 18px; }
+.fun-card p { margin: 8px 0; font-size: 14px; line-height: 1.4; }
+.route-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.route-buttons button { flex: 1 1 120px; padding: 10px; border: 1px solid #85c7ab; border-radius: 10px; background: #fffdf7; color: #173e3d; cursor: pointer; }
+.route-buttons button[aria-pressed="true"] { background: #b6dfc4; border-color: #32775d; font-weight: bold; }
+.route-buttons button:disabled { opacity: .55; cursor: not-allowed; }
+.fun-card progress { width: 100%; accent-color: #5aab7c; }
+</style>
+<script>
+(() => {
+  const card = document.createElement("section");
+  card.className = "fun-card";
+  card.innerHTML = '<h2>Choose your route</h2><p>Park: normal pace, 1 coin per meter. Trail: 85% distance speed, 1.5 coins per meter (27.5% more coins per second). Routes apply offline.</p><div class="route-buttons"><button type="button" data-route="park">Park</button><button type="button" data-route="trail">Trail</button></div><p class="route-info"></p><h2>Short missions</h2><p class="mission-info"></p><progress aria-label="Mission progress"></progress>';
+  document.querySelector(".stats").after(card);
+  const park = card.querySelector('[data-route="park"]'), trail = card.querySelector('[data-route="trail"]'), info = card.querySelector(".route-info"), mission = card.querySelector(".mission-info"), bar = card.querySelector("progress");
+  const missions = [
+    { label: "Travel 100 m", kind: "distance", goal: 100, reward: 100 },
+    { label: "Reach 1.5 m/s base running pace", kind: "pace", goal: 1.5, reward: 150 },
+    { label: "Travel 500 m", kind: "distance", goal: 500, reward: 250 },
+    { label: "Reach 2.5 m/s base running pace", kind: "pace", goal: 2.5, reward: 500 },
+    { label: "Travel 1 km", kind: "distance", goal: 1000, reward: 500 }
+  ];
+  function updateFun() {
+    if (!Number.isInteger(state.missionStage) || state.missionStage < 0 || state.missionStage > missions.length) state.missionStage = 0;
+    let earned = 0, count = 0;
+    while (state.missionStage < missions.length) {
+      const m = missions[state.missionStage], n = m.kind === "distance" ? state.distance : runningPace();
+      if (n < m.goal) break;
+      earned += m.reward; count++; state.missionStage++;
+    }
+    if (earned) { state.coins += earned; save(); message("Mission" + (count > 1 ? "s" : "") + " complete! +" + fmt(earned) + " coins."); }
+    const active = state.route === "trail" && state.distance >= 500, now = Date.now();
+    park.setAttribute("aria-pressed", String(!active)); trail.setAttribute("aria-pressed", String(active)); trail.disabled = state.distance < 500;
+    const boost = state.permanentBoost === true || Number(state.boostUntil) > now ? 2 : 1;
+    info.textContent = (active ? "Trail" : "Park") + " selected. Distance speed now: " + fixed(pace() * routeSpeed() * weatherFactor(now) * boost) + " m/s." + (trail.disabled ? " Trail unlocks at 500 m." : "");
+    const m = missions[state.missionStage];
+    if (m) {
+      const n = m.kind === "distance" ? state.distance : runningPace();
+      mission.textContent = (state.missionStage + 1) + "/" + missions.length + ": " + m.label + " - " + fixed(Math.min(n, m.goal)) + "/" + fixed(m.goal) + (m.kind === "distance" ? " m" : " m/s") + ". Reward: " + fmt(m.reward) + " coins. Distance counts offline.";
+      bar.max = m.goal; bar.value = Math.min(n, m.goal);
+    } else { mission.textContent = "Starter missions complete!"; bar.max = 1; bar.value = 1; }
+  }
+  park.onclick = () => { advance(); state.route = "park"; save(); updateFun(); };
+  trail.onclick = () => { advance(); if (state.distance >= 500) { state.route = "trail"; save(); updateFun(); } };
+  updateFun(); setInterval(updateFun, 250);
+})();
+</script>
+<style>
+main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+main > [data-page][hidden] { display: none !important; }
+.game-nav { position: fixed; z-index: 50; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 480px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: #f5f1e6; border-top: 1px solid #b6d0c0; box-shadow: 0 -4px 16px #173e3d22; }
+.game-nav button { min-width: 0; min-height: 50px; border: 0; border-radius: 10px; background: transparent; color: #34564f; font: 700 13px system-ui, sans-serif; cursor: pointer; }
+.game-nav button[aria-current="page"] { background: #b6dfc4; color: #173e3d; }
+.game-nav button:focus-visible { outline: 3px solid #32775d; outline-offset: -3px; }
+</style>
+<script>
+(() => {
+const main = document.querySelector("main"), shoe = document.getElementById("shoe-info"), shop = document.getElementById("shop"), boost = document.getElementById("boost-card");
+[...main.children].forEach(el => { if (!el.matches("header, #notice, .stats")) el.dataset.page = "run"; });
+[shoe.previousElementSibling, shoe, shop, boost, document.getElementById("rain-gear").closest("section")].forEach(el => { el.dataset.page = "shop"; });
+document.querySelector(".fun-card").dataset.page = "routes";
+const tools = document.querySelector(".save-tools");
+[tools, main.querySelector(":scope > .foot"), document.getElementById("reset")].forEach(el => { el.dataset.page = "more"; });
+const moreTitle = document.createElement("h2"); moreTitle.textContent = "Save & settings"; moreTitle.dataset.page = "more"; tools.before(moreTitle);
+const nav = document.createElement("nav"); nav.className = "game-nav"; nav.setAttribute("aria-label", "Game sections");
+nav.innerHTML = ["Run", "Shop", "Routes", "More"].map(s => '<button type="button" data-target="' + s.toLowerCase() + '">' + s + '</button>').join("");
+document.body.append(nav);
+function show(page) {
+main.querySelectorAll(":scope > [data-page]").forEach(el => { el.hidden = el.dataset.page !== page; });
+nav.querySelectorAll("button").forEach(b => { if (b.dataset.target === page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+}
+nav.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; show(b.dataset.target); window.scrollTo(0, 0); });
+show("run");
+})();
+</script>
+</body>
+</html>
+
