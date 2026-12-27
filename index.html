@@ -1845,6 +1845,37 @@ nav.addEventListener("click", e => { const b = e.target.closest("button"); if (!
 show("run");
 })();
 </script>
+<style>
+/* Shop and weather kit: a little motion-inspired polish. */
+.speed-head { position:relative; overflow:hidden; min-height:86px; box-sizing:border-box; padding:28px 16px 14px; border-radius:18px; background:linear-gradient(120deg,#174b43,#32836d); color:#fffaf0; align-items:flex-end; }
+.speed-head::before { content:"THE PACE LAB / 01"; position:absolute; top:10px; left:16px; color:#b9e3ce; font-size:9px; font-weight:800; letter-spacing:.14em; }
+.speed-head::after { content:"↗"; position:absolute; right:13px; top:12px; color:#f6d394; font-size:21px; }
+.speed-head h2 { color:inherit; font-size:21px; margin:0; }
+.speed-head p { color:#d5e9df; font-size:11px; margin:0; }
+#shoe-info { margin:10px 2px !important; padding:8px 12px; border-left:3px solid #d79957; background:#f7ead6; border-radius:0 9px 9px 0; }
+#shop { gap:10px; }
+#shop > div { overflow:hidden; border:1px solid #d3e0d6; border-radius:16px; background:#fcfbf5; box-shadow:0 3px 0 #cbd9ce; }
+#shop .upgrade { min-height:76px; padding:12px; border:0; background:transparent; box-shadow:none; }
+#shop .upgrade:not(:disabled) { background:linear-gradient(105deg,#fffdf6,#edf7ed); }
+#shop .icon { width:46px; height:46px; flex-shrink:0; border-radius:14px; background:#d9eee0; font-size:22px; }
+#shop > div:nth-child(2) .icon { background:#fae7c8; }
+#shop > div:nth-child(3) .icon { background:#eadfef; }
+#shop .upgrade-insight { margin:0; padding:8px 12px 10px; border-top:1px dashed #d4e1d5; color:#48645b; line-height:1.4; }
+#shop .upgrade:focus-visible { outline:3px solid #d28742; outline-offset:-3px; }
+.weather-gear { margin-top:20px; padding:16px; border:1px solid #bdd7d0; border-radius:20px; background:linear-gradient(140deg,#d5eae5,#eef3ea); }
+.weather-gear::before { content:"FIELD KIT / 02"; display:block; margin-bottom:8px; color:#3d786b; font-size:10px; font-weight:800; letter-spacing:.12em; }
+.weather-gear .upgrade { position:relative; min-height:78px; padding:12px 10px 12px 60px; border:1px solid #bfd8d2; border-radius:14px; background:#fff; box-shadow:0 3px 0 #c4dbd3; }
+.weather-gear .upgrade:disabled { opacity:1; background:#f6f8f5; }
+.weather-gear .upgrade::before { position:absolute; left:10px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:40px; height:40px; border-radius:12px; background:#d6ebed; color:#346d78; font-size:23px; content:"☂"; }
+.weather-gear .upgrade + .upgrade::before { content:"❄"; background:#e3ebf6; color:#4f7093; }
+.weather-gear .upgrade span:last-child { font-size:11px; font-weight:800; color:#365e53; white-space:nowrap; }
+.weather-gear .section-head { display:block; }
+.weather-gear .section-head p { margin:4px 0 0; text-align:left; }
+</style>
+<script>
+document.getElementById("shoe-info").previousElementSibling.classList.add("speed-head");
+document.getElementById("rain-gear").closest("section").classList.add("weather-gear");
+</script>
 </body>
 </html>
 
