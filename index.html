@@ -840,6 +840,7 @@
         return 15 * (1 + 0.0125 * state.batteryLevels[0]);
       }
       function carSpec() { return [{name:"Beat-up Car",speed:45,drive:180,fuel:20}, {name:"Mid-range Sedan",speed:60,drive:240,fuel:20,cost:1e7}, {name:"High-end Car",speed:80,drive:300,fuel:20,cost:3e7}, {name:"Race Car",speed:100,drive:360,fuel:20,cost:1e8}][Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0))]; }
+const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray(state.carTuning) ? state.carTuning[i] : 0; return Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0; } carSpec = function() { const s = stockCarSpec(); return { ...s, speed: s.speed * (1 + 0.1 * carTuneLevel(0)), drive: Math.round(s.drive * (1 + 0.2 * carTuneLevel(1))) }; };
       function pace() {
         if (state.car === true) return state.carFueling ? 0 : carSpec().speed;
           if (state.roadScooter === true) return state.roadFueling ? 0 : 35;
@@ -1615,9 +1616,10 @@ pace = function() {
         scene.setAttribute("aria-label", state.carFueling ? "Beat-up car stopped for fuel" : "A stick figure driving a beat-up car");
         $("pace").textContent = state.carFueling ? "Fueling" : "Driving";
         $("next").previousElementSibling.textContent = state.carFueling ? "Resumes at" : "Next benchmark";
-        if (state.carFueling) $("next").textContent = fixed(45 * ((state.permanentBoost === true || Number(state.boostUntil) > Date.now()) ? 2 : 1)) + " m/s";
+        if (state.carFueling) $("next").textContent = fixed(carSpec().speed * ((state.permanentBoost === true || Number(state.boostUntil) > Date.now()) ? 2 : 1)) + " m/s";
         $("progress").style.display = state.carFueling ? "none" : "";
-        const phase = state.carPhase || 0, pct = state.carFueling ? (phase - 180) / 20 * 100 : (180 - phase) / 180 * 100, remaining = Math.ceil(state.carFueling ? 200 - phase : 180 - phase);
+    const currentCar = carSpec(), phase = state.carPhase || 0, pct = state.carFueling ? (phase - currentCar.drive) / currentCar.fuel * 100 : (currentCar.drive - phase) / currentCar.drive * 100, remaining = Math.ceil(state.carFueling ? currentCar.drive + currentCar.fuel - phase : currentCar.drive - phase);
+
         roadPanel.innerHTML = '<strong>Beat-up car fuel</strong><p style="margin:6px 0">' + (state.carFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p><div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#7da88d;width:' + pct + '%"></div></div>';
         };
 const carOffers = [{name:"Mid-range Sedan",speed:60,drive:240,cost:1e8}, {name:"High-end Car",speed:80,drive:300,cost:3e8}, {name:"Race Car",speed:100,drive:360,cost:1e9}];
@@ -1876,6 +1878,7 @@ const tools = document.querySelector(".save-tools");
 const moreTitle = document.createElement("h2"); moreTitle.textContent = "Save & settings"; moreTitle.dataset.page = "more"; tools.before(moreTitle);
 const nav = document.createElement("nav"); nav.className = "game-nav"; nav.setAttribute("aria-label", "Game sections");
 nav.innerHTML = ["Run", "Shop", "Routes", "More"].map(s => '<button type="button" data-target="' + s.toLowerCase() + '">' + s + '</button>').join("");
+nav.querySelector('[data-target="run"]').textContent = "Move";
 document.body.append(nav);
 function show(page) {
 main.querySelectorAll(":scope > [data-page]").forEach(el => { el.hidden = el.dataset.page !== page; });
@@ -2060,6 +2063,65 @@ card.hidden = false;
 const previousRender = render;
 render = function() { previousRender(); updateLockedVehicle(); };
 render();
+})();
+</script>
+<style>
+#shop .car-garage { display:block; padding:14px; } #shop .car-garage[hidden] { display:none; } .car-garage h2 { margin:0 0 4px; font-size:18px; } .car-garage p { margin:0 0 12px; font-size:12px; color:#426669; } .car-tune { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; margin:8px 0 0; border:1px solid #c7d9ca; border-radius:12px; background:#f5f1e6; color:#173e3d; text-align:left; cursor:pointer; } .car-tune small { display:block; margin-top:4px; color:#426669; } .car-tune b { flex-shrink:0; padding:8px; border-radius:9px; background:#276557; color:white; font-size:11px; } .car-tune:disabled { opacity:.55; cursor:default; }
+</style>
+<script>
+(() => {
+const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
+const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["+10% base speed per level", "+20% driving time per level"], tuneCosts = [3000000, 5000000];
+tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level, before = carSpec(); if (state.car !== true || level >= 5 || state.coins < cost) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; state.coins -= cost; state.carTuning[i]++; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
+function updateGarage() {
+garage.hidden = state.car !== true;
+tuneButtons.forEach((b, i) => {
+const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level;
+b.disabled = level >= 5 || state.coins < cost;
+b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/5</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 5 ? 'MAX' : cost.toLocaleString() + ' StrideCoin') + '</b>';
+});
+}
+const garageRender = render; render = function() { garageRender(); updateGarage(); }; render();
+})();
+</script>
+<script>
+(() => {
+const art = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+art.setAttribute("viewBox", "0 0 200 140"); art.setAttribute("aria-hidden", "true"); art.style.cssText = carArt.style.cssText; scene.appendChild(art);
+art.style.transform = carArt.style.transform + " translateY(8px)";
+const bodies = [
+"M22 100 L26 88 Q28 82 45 79 L61 57 Q64 53 71 53 H111 Q119 53 124 59 L140 78 L170 81 Q180 82 183 90 L185 101 H22 Z",
+"M20 100 Q22 87 33 83 L51 78 L65 61 Q72 54 82 54 H114 Q126 55 134 64 L145 78 L172 82 Q182 84 184 97 V101 H20 Z",
+"M19 99 Q21 89 34 85 L57 79 L76 62 Q83 57 98 57 H112 Q125 57 137 77 L169 83 Q182 86 185 97 V101 H19 Z",
+"M18 99 L25 89 L56 84 L76 71 Q84 65 96 65 H114 Q124 65 136 81 L169 84 Q180 86 185 94 L187 101 H18 Z"
+];
+const colors = ["#ba7659", "#6597a8", "#455770", "#e65b45"];
+let drawn = -1;
+function updateCarArt() {
+const level = Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0));
+carArt.style.display = "none"; tierArt.style.display = "none";
+art.style.display = state.car === true ? "block" : "none";
+if (state.car !== true) return;
+if (drawn !== level) {
+drawn = level;
+let pic = '<g stroke="#173e3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + pumpMarkup;
+if (level === 3) pic += '<path d="M27 90 V75 M17 75 H40" fill="none"/>';
+pic += `<path d="${bodies[level]}" fill="${colors[level]}"/>`;
+const glass = level === 3 ? "M69 83 L80 73 Q85 70 94 70 H112 Q120 70 128 83 Z" : level === 2 ? "M65 78 L79 64 Q84 61 94 61 H111 Q121 61 130 78 Z" : "M55 78 L66 62 Q69 59 75 59 H112 Q119 59 131 78 Z";
+const top = level === 3 ? 70 : level === 2 ? 61 : 59, bottom = level === 3 ? 83 : 78, head = level === 3 ? 76 : 69;
+pic += `<path d="${glass}" fill="#cce7dc"/><path d="M108 ${top} V${bottom}" fill="none" stroke-width="2"/>`;
+pic += `<circle cx="119" cy="${head}" r="4" fill="#f5dfc1" stroke-width="2"/><path d="M115 ${bottom} Q119 ${head + 3} 123 ${bottom}" fill="none" stroke-width="2"/>`;
+if (level !== 3) pic += '<path d="M105 81 V98 M112 84 H120" fill="none" stroke-width="2"/>';
+if (level === 0) pic += '<path d="M32 89 l7 -2 4 3 -5 3 Z M73 95 l5 -2 5 3 -4 2 Z" fill="#874f3d" stroke="none"/>';
+if (level === 3) pic += '<path d="M64 91 H138" fill="none" stroke="#f8e8ba" stroke-width="5"/><circle cx="100" cy="91" r="7" fill="#f8e8ba" stroke="none"/><text x="100" y="94" text-anchor="middle" font-size="9" font-weight="bold" fill="#173e3d" stroke="none">7</text>';
+pic += '<path d="M177 89 l5 1 1 4 h-6 Z" fill="#ffe5a2" stroke-width="1.5"/><path d="M24 89 h5 v5 h-6 Z" fill="#e45144" stroke-width="1.5"/>';
+pic += '<circle cx="51" cy="102" r="12" fill="#273e3d"/><circle cx="151" cy="102" r="12" fill="#273e3d"/>';
+pic += '<circle cx="51" cy="102" r="5" fill="#b9cfca" stroke-width="2"/><circle cx="151" cy="102" r="5" fill="#b9cfca" stroke-width="2"/>';
+art.innerHTML = pic + '</g>';
+}
+const pump = art.querySelector(".car-pump"); if (pump) pump.style.display = state.carFueling ? "" : "none";
+}
+const priorRender = render; render = function() { priorRender(); updateCarArt(); }; render();
 })();
 </script>
 </body>
