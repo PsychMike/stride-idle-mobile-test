@@ -832,11 +832,12 @@ function upgradeUnits(n) { return n + Math.max(0, n - 9) + 2 * Math.max(0, n - 2
 function runningPace() { return 1 + (77 * upgradeUnits(Math.min(100, state.levels[0])) + 66 * upgradeUnits(Math.min(500, state.levels[1])) + 55 * upgradeUnits(Math.min(500, state.levels[2]))) / 80390; }
 
 
-      function scooterPace() {
-        return 15 * (1 + 0.0125 * state.batteryLevels[0]);
+      function milestoneGrowth(n, r) { let total = 1, gain = r - 1; for (let level = 1; level <= n; level++) { if (level > 1) gain *= [10, 25, 50, 100].includes(level) ? 2 : r; total += gain; } return total; }
+    function scooterPace() {
+        return 15 * (1 + 0.0125 * upgradeUnits(state.batteryLevels[0]));
       }
       function carSpec() { return [{name:"Beat-up Car",speed:45,drive:180,fuel:20}, {name:"Mid-range Sedan",speed:60,drive:240,fuel:20,cost:1e7}, {name:"High-end Car",speed:80,drive:300,fuel:20,cost:3e7}, {name:"Race Car",speed:100,drive:360,fuel:20,cost:1e8}][Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0))]; }
-const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray(state.carTuning) ? state.carTuning[i] : 0; return Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0; } carSpec = function() { const s = stockCarSpec(); return { ...s, speed: s.speed * (1 + 0.1 * carTuneLevel(0)), drive: Math.round(s.drive * (1 + 0.2 * carTuneLevel(1))) }; };
+const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray(state.carTuning) ? state.carTuning[i] : 0; return Number.isInteger(n) && n >= 0 && n <= 100 ? n : 0; } carSpec = function() { const s = stockCarSpec(); return { ...s, speed: s.speed * (1 + 0.1 * upgradeUnits(carTuneLevel(0))), drive: Math.round(s.drive * (1 + 0.2 * upgradeUnits(carTuneLevel(1)))) }; };
       function pace() {
         if (state.car === true) return state.carFueling ? 0 : carSpec().speed;
           if (state.roadScooter === true) return state.roadFueling ? 0 : 35;
@@ -886,10 +887,10 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
         $("notice").classList.add("show");
       }
       function batteryCapacity() {
-        return state.batteryBase * Math.pow(1.5, state.batteryLevels[2]);
+        return state.batteryBase * milestoneGrowth(state.batteryLevels[2], 1.5);
       }
       function batteryRate() {
-        return (state.batteryBase / 20) * Math.pow(1.4, state.batteryLevels[1]);
+        return (state.batteryBase / 20) * milestoneGrowth(state.batteryLevels[1], 1.4);
       }
       function initBattery() {
         if (state.scooter !== true) return;
@@ -1524,10 +1525,10 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         const details = [
           fixed(scooterPace()) +
             " m/s scooter speed · +" +
-            fixed(0.1875) +
-            " m/s next",
-          fmt(rate) + " m/s charge · +40% next",
-          fmt(cap) + " m range · +50% next",
+            fixed(0.1875 * (upgradeUnits(Math.min(100, state.batteryLevels[0] + 1)) - upgradeUnits(state.batteryLevels[0]))) +
+            " m/s next · gains double at 10/25/50/100",
+          fmt(rate) + " m/s charge · next: " + fmt(state.batteryBase/20*milestoneGrowth(Math.min(100,state.batteryLevels[1]+1),1.4)),
+          fmt(cap) + " m range · next: " + fmt(state.batteryBase*milestoneGrowth(Math.min(100,state.batteryLevels[2]+1),1.5)),
         ];
         batteryButtons.forEach((b, i) => {
           const level = state.batteryLevels[i],
@@ -2181,15 +2182,15 @@ render();
 </style>
 <script>
 (() => {
-const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
-const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["+10% base speed per level", "+20% driving time per level"], tuneCosts = [3000000, 5000000];
-tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level, before = carSpec(); if (state.car !== true || level >= 5 || state.coins < cost) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; state.coins -= cost; state.carTuning[i]++; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
+const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car. Gains double at levels 10, 25, 50, and 100.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
+const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["Base gain: +10% speed", "Base gain: +20% driving time"], tuneCosts = [3000000, 5000000];
+tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level, before = carSpec(); if (state.car !== true || level >= 100 || state.coins < cost) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; state.coins -= cost; state.carTuning[i]++; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
 function updateGarage() {
 garage.hidden = state.car !== true;
 tuneButtons.forEach((b, i) => {
 const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level;
-b.disabled = level >= 5 || state.coins < cost;
-b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/5</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 5 ? 'MAX' : cost.toLocaleString() + ' StrideCoin') + '</b>';
+b.disabled = level >= 100 || state.coins < cost;
+b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 100 ? 'MAX' : fmt(cost) + ' StrideCoin') + '</b>';
 });
 }
 const garageRender = render; render = function() { garageRender(); updateGarage(); }; render();
