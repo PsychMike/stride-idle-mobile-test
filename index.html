@@ -993,8 +993,8 @@ function enduranceTravel(seconds) {
       if (energy >= cap - 1e-9) { energy = cap; recovering = false; }
     } else {
       if (energy <= 0) { recovering = true; continue; }
-      const t = Math.min(seconds, energy);
-      meters += run * t; energy -= t; seconds -= t;
+      const drain = run < 5 ? 0.25 : 1; const t = Math.min(seconds, energy / drain); meters += run * t; energy -= drain * t; seconds -= t;
+
       state.cardioSeconds = Math.max(0, Number(state.cardioSeconds) || 0) + t;
       cap = enduranceCap();
       if (energy <= 1e-9) { energy = 0; recovering = true; }
@@ -2132,6 +2132,18 @@ if (next) sleeve.lastElementChild.setAttribute("stroke", next === "rain" ? "#ffd
     panel.querySelector(".endurance-value").textContent = (state.recovering ? "Recovering · " : "") + pct + "%";
     panel.querySelector("small").textContent = Math.floor(Number(state.cardioSeconds) || 0) + "s cardio · " + Math.round(cap) + "s capacity";
   }
+  const cardio = document.createElement("div");
+  cardio.innerHTML = '<div class="endurance-head" style="margin-top:12px"><span>Cardio</span><span></span></div><div class="endurance-track" role="progressbar" aria-label="Progress to next cardio level" aria-valuemin="0" aria-valuemax="100"><span></span></div><small></small>';
+  panel.append(cardio);
+  function updateCardio() {
+    const s = Math.max(0, Number(state.cardioSeconds) || 0), level = Math.floor(Math.sqrt(s / 300)) + 1;
+    const pct = Math.max(0, Math.min(100, 100 * (s - 300 * (level - 1) ** 2) / (300 * (2 * level - 1))));
+    cardio.querySelector(".endurance-head span:last-child").textContent = "Level " + level;
+    const bar = cardio.querySelector(".endurance-track");
+    bar.setAttribute("aria-valuenow", Math.floor(pct)); bar.firstElementChild.style.width = pct + "%";
+    cardio.querySelector("small").textContent = Math.floor(pct) + "% to level " + (level + 1);
+  }
+  updateCardio(); setInterval(updateCardio, 250);
   updateEndurance();
   setInterval(updateEndurance, 250);
 })();
