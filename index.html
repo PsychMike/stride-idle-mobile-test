@@ -818,6 +818,7 @@
       } catch (e) {
         storageOK = false;
       }
+if (state.levels[0] > 100) { state.legacyShoeLevel = state.levels[0]; state.levels[0] = 100; }
       function shoeBoost(n) {
         return Math.pow(1.5, Math.floor((n + 1) / 10));
       }
@@ -827,7 +828,7 @@
           total += upgrades[0].gain * Math.pow(1.15, n) * shoeBoost(n);
         return total;
       }
-    function runningPace() { return 1 + state.levels.reduce((sum, n) => sum + Math.min(500, n), 0) * 11 / 1500; }
+function runningPace() { return 1 + (5 * Math.min(100, state.levels[0]) + state.levels[1] + state.levels[2]) * 11 / 1500; }
 
       function scooterPace() {
         return 15 * (1 + 0.0125 * state.batteryLevels[0]);
@@ -1070,7 +1071,7 @@ pace = function() {
       }
     function cost(i, level = state.levels[i]) { return Math.ceil(upgrades[i].base * Math.pow(1.14, Math.min(level, 100)) * Math.pow(1.01, Math.max(0, level - 100))); }
 
-    function gain(i) { return state.levels[i] < 500 ? 11 / 1500 : 0; }
+function gain(i) { return state.levels[i] < (i === 0 ? 100 : 500) ? (i === 0 ? 55 : 11) / 1500 : 0; }
 
       function reward() {
         const r = rank(pace());
@@ -1096,7 +1097,7 @@ pace = function() {
     const buyLabel = document.createElement("label"); buyLabel.textContent = "Buy "; buyLabel.append(buyChoice); $("shop").append(buyLabel);
     buyChoice.addEventListener("change", () => render());
     function bundle(i) {
-      const target = Math.max(0, Math.min(500 - state.levels[i], buyChoice.value === "Max" ? 500 : Number(buyChoice.value)));
+      const target = Math.max(0, Math.min((i === 0 ? 100 : 500) - state.levels[i], buyChoice.value === "Max" ? 500 : Number(buyChoice.value)));
       let count = 0, total = 0;
       while (count < target) { const next = cost(i, state.levels[i] + count); if (buyChoice.value === "Max" && total + next > state.coins) break; total += next; count++; }
       return {count, total};
@@ -1300,7 +1301,7 @@ pace = function() {
         buttons.forEach((b, i) => {
           const u = upgrades[i],
       q = bundle(i), c = q.total,
-            max = state.levels[i] >= 500;
+            max = state.levels[i] >= (i === 0 ? 100 : 500);
       b.disabled = max || !q.count || state.coins < c;
           b.innerHTML =
             '<span class="icon">' +
@@ -1319,7 +1320,7 @@ pace = function() {
         });
       }
       function shoeCardIcon() {
-      renderShoes(state.levels[0] + bundle(0).count);
+renderShoes(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count)));
         const scene = document.querySelector(".scene"),
           svg = scene.querySelector(".shoe-preview").cloneNode(true);
         svg.removeAttribute("style");
@@ -1339,7 +1340,7 @@ pace = function() {
           (i === 0 && state.levels[0] === 0 ? "Buy Shoes" : name) +
           (i === 0
             ? '<small style="font-weight:400">Upgrade: ' +
-          shoeName(Math.floor((state.levels[0] + bundle(0).count) / 10)) +
+shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
               "</small>"
             : "")
         );
@@ -2426,6 +2427,92 @@ setInterval(() => { const bonus = routeSpeed(); if (bonus > lastBonus) effect("a
 #shoe-label { color: #173e3d !important; }
 #shop .upgrade:disabled .price { color: #36554a; background: #e0e9e3; }
 body.dark-mode #reset { color: #f0bca3; }
+</style>
+<style>
+.shoe-catalog { margin:12px 0; border:1px solid #a6c9ba; border-radius:14px; background:#e9f5ef; color:#173e3d; }
+.shoe-catalog summary { cursor:pointer; padding:12px; min-height:44px; font-weight:800; }
+.shoe-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:0 10px 10px; }
+.shoe-card { border:1px solid #c3dbd0; background:#fff; color:#173e3d; border-radius:10px; padding:8px; text-align:center; }
+.shoe-card svg { display:block; width:100%; height:55px; }
+.shoe-card strong,.shoe-card small { display:block; }
+body.dark-mode .shoe-catalog,body.dark-mode .shoe-card { background:#24413e; color:#eff8f2; border-color:#557c70; }
+</style>
+<script>
+(() => {
+const words = [
+"Dune|Pebble|Cove|Moss|Clay|Drift|Reed|Ridge|Shore|Vale",
+"Patch|Thread|Denim|Hearth|Harbor|Willow|Rivet|Indigo|Loom|Quilt",
+"Lane|Crosswalk|Avenue|Pavement|Boulevard|Metro|Dash|Circuit|Transit|Horizon",
+"Pine|Canyon|Granite|Fern|Summit|Switchback|River|Timber|Mesa|Alpine",
+"Cloud|Breeze|Float|Mellow|Spring|Feather|Rest|Puff|Comfort|Loft",
+"Spark|Flash|Pulse|Surge|Bolt|Kick|Rush|Dash|Sprint|Streak",
+"Gale|Jet|Zephyr|Lift|Stream|Glide|Vortex|Talon|Windward|Skylark",
+"Graphite|Obsidian|Slate|Fiber|Matrix|Alloy|Vertex|Forge|Edge|Ion",
+"Photon|Plasma|Neon|Flux|Prism|Vector|Quasar|Pulse|Radiant|Fusion",
+"Lunar|Comet|Aurora|Meteor|Nova|Orbit|Nebula|Galaxy|Solar|Cosmic"
+].map(s => s.split("|"));
+const families = ["Slip-ons","Canvas Cruisers","Road Runners","Trail Trekkers","Cushion Ramblers","Sprint Spikes","Aero Racers","Carbon Flyers","Quantum Gliders","Celestial Striders"];
+shoeName = function(level) {
+const n = Math.max(1, Math.min(100, Math.floor(level))), t = Math.floor((n - 1) / 10), v = (n - 1) % 10;
+return words[t][v] + " " + families[t];
+};
+const bodies = [
+"M74 141 Q82 139 91 141 L94 144 L74 144 Z",
+"M74 138 L79 136 L83 139 L91 140 Q94 140 95 144 L74 144 Z",
+"M73 137 Q78 134 82 137 L91 139 Q95 140 95 144 L73 144 Z",
+"M73 136 L78 133 L82 137 L90 138 L95 142 L95 144 L73 144 Z",
+"M73 136 Q79 132 83 137 L91 138 Q96 140 96 144 Q85 146 73 144 Z",
+"M73 136 L80 132 L84 137 L92 138 L96 142 L94 144 L73 144 Z",
+"M72 137 Q78 132 84 136 L93 138 Q97 140 96 144 L72 144 Z",
+"M72 135 L79 132 L84 136 L92 137 Q97 139 96 144 L72 144 Z",
+"M72 134 Q79 130 84 135 L93 137 L97 141 L95 144 L72 144 Z",
+"M71 134 L79 130 L84 134 Q91 135 96 138 L98 142 L95 145 L71 145 Z"
+];
+const marks = [
+"M78 141 L82 138 L86 141","M78 139 H87 M79 141 H88",
+"M79 140 L82 137 L85 140 L88 137","M78 138 L81 141 M81 138 L84 141 M84 138 L87 141",
+"M77 140 Q82 135 88 139","M78 140 L83 136 L82 139 L88 137",
+"M78 138 H82 L86 141 H89","M78 141 L81 137 L84 141 L87 137",
+"M78 138 L88 140 M80 141 L87 137","M77 140 Q82 136 87 140 M80 138 H89"
+];
+function shoeDesign(n) {
+const t = Math.floor((n - 1) / 10), v = (n - 1) % 10;
+const sole = t === 5 ? "M73 144 H95 M77 144 l-1 2 M91 144 l-1 2" : t < 3 ? "M74 144 H94" : t < 6 ? "M73 144 Q84 146 96 144" : "M72 144 Q84 147 97 143 M76 146 H91";
+return { t, body:bodies[t], mark:marks[v], sole, color:"hsl(" + ((28 + t * 27 + v * 33) % 360) + "," + (38 + t * 5) + "%,46%)", detail:t >= 8 ? "#fff2a4" : "#fffbec" };
+}
+const oldShoes = renderShoes;
+renderShoes = function(level = state.levels[0]) {
+oldShoes(level);
+const n = Math.max(0, Math.min(100, level)), scene = document.querySelector(".scene");
+scene.querySelector(".shoe-preview").setAttribute("viewBox","70 129 30 19");
+if (!n) { $("shoe-info").textContent = "Barefoot · First: " + shoeName(1) + " at Lv 1"; return; }
+const p = shoeDesign(n);
+scene.style.setProperty("--shoe-color", p.color);
+scene.style.setProperty("--shoe-detail", p.detail);
+scene.querySelectorAll(".shoe-body").forEach(b => {
+const sole = b.nextElementSibling, detail = sole.nextElementSibling;
+b.setAttribute("d", p.body);
+sole.setAttribute("d", p.sole);
+detail.setAttribute("d", p.mark);
+detail.setAttribute("stroke-width", "1.3");
+b.style.filter = p.t >= 8 ? "drop-shadow(0 0 2px #ffda67)" : "none";
+});
+$("shoe-label").textContent = shoeName(n);
+$("shoe-info").textContent = "Shoe Lv " + n + "/100 · " + (n === 100 ? "Max level" : "Next: " + shoeName(n + 1));
+};
+function shoeArt(n) {
+const p = shoeDesign(n);
+return `<svg viewBox="70 129 30 19" aria-hidden="true"><path d="${p.body}" fill="${p.color}" stroke="#252232" stroke-width="0.7"/><path d="${p.sole}" fill="none" stroke="#252232" stroke-width="1.4" stroke-linecap="round"/><path d="${p.mark}" fill="none" stroke="${p.detail}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+shoeCardIcon = function() { return shoeArt(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))); };
+renderShoes();
+})();
+</script>
+<style>
+@media (max-width: 400px) {
+.scene-label { max-width: calc(100% - 34px); box-sizing: border-box; letter-spacing: 0; line-height: 1.2; }
+.weather-badge { top: 52px; }
+}
 </style>
 </body>
 </html>
