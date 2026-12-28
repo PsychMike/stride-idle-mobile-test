@@ -734,9 +734,9 @@
       </section>
       <section class="stats" aria-label="Your stats">
         <div class="stat coins">
-          <div class="small">Coins</div>
+          <div class="small">StrideCoin</div>
           <span class="stat-value" id="coins">0</span
-          ><span class="stat-sub">Earn coins by moving</span>
+          ><span class="stat-sub">Earn StrideCoin by moving</span>
         </div>
         <div class="stat">
           <div class="small">Distance</div>
@@ -745,7 +745,7 @@
         </div>
       </section>
         <section id="boost-card" aria-label="Speed boost" style="margin:16px 0;padding:16px;border-radius:16px;background:#dce9df;color:#214742"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><strong>2× Speed Boost</strong><span id="boost-status" style="font-size:12px;font-weight:700">Not active</span></div><p style="font-size:13px;line-height:1.4;margin:8px 0 12px">Watch a rewarded ad for 30 minutes at double speed. Or unlock double speed forever with no ads.</p><div style="display:grid;gap:8px"><button id="boost-ad" type="button" style="padding:11px;border:0;border-radius:10px;background:#214742;color:white;font-weight:700">Watch ad · 30 min</button><button id="boost-buy" type="button" style="padding:11px;border:1px solid #214742;border-radius:10px;background:white;color:#214742;font-weight:700">Unlock forever · $5</button><button id="boost-restore" type="button" style="padding:9px;border:0;background:transparent;color:#214742;text-decoration:underline">Restore purchase</button></div><p id="boost-message" role="status" style="font-size:12px;line-height:1.4;margin:8px 0 0"></p></section>
-<section aria-label="Weather clothing shop"><div class="section-head"><h2>Weather clothing</h2><p>Protection applies automatically, even while away</p></div><p class="hint" id="weather-impact"></p><div class="shop"><button type="button" class="upgrade" id="rain-gear" style="justify-content:space-between"><span><strong>Rain jacket</strong><br><small>Rain penalty: 25% to 5%</small></span><span id="rain-price">10K coins</span></button><button type="button" class="upgrade" id="snow-gear" style="justify-content:space-between"><span><strong>Winter coat</strong><br><small>Snow penalty: 40% to 10%</small></span><span id="snow-price">25K coins</span></button></div></section>
+<section aria-label="Weather clothing shop"><div class="section-head"><h2>Weather clothing</h2><p>Protection applies automatically, even while away</p></div><p class="hint" id="weather-impact"></p><div class="shop"><button type="button" class="upgrade" id="rain-gear" style="justify-content:space-between"><span><strong>Rain jacket</strong><br><small>Rain penalty: 25% to 5%</small></span><span id="rain-price">10K StrideCoin</span></button><button type="button" class="upgrade" id="snow-gear" style="justify-content:space-between"><span><strong>Winter coat</strong><br><small>Snow penalty: 40% to 10%</small></span><span id="snow-price">25K StrideCoin</span></button></div></section>
       <div class="section-head">
         <h2>Speed shop</h2>
         <p>Invest in your stride</p>
@@ -756,7 +756,7 @@
       <div class="shop" id="shop"></div>
       <p class="foot">
         You move and earn automatically, even while away (up to 8 hours).
-        Benchmarks award bonus coins. Your progress saves in this browser on
+        Benchmarks award bonus StrideCoin. Your progress saves in this browser on
         this device.
       </p>
       <button class="reset" id="reset" type="button">Reset progress</button>
@@ -1026,7 +1026,7 @@ pace = function() {
             fmt(earned) +
             " m and earned " +
             fmt(coinsEarned) +
-            " coins while away.",
+            " StrideCoin while away.",
         );
       }
       if (!storageOK)
@@ -1085,7 +1085,7 @@ pace = function() {
               " m/s" +
               "! +" +
               fmt(bonus) +
-              " bonus coins.",
+              " bonus StrideCoin.",
           );
         }
         state.awarded = Math.max(state.awarded, r);
@@ -1302,7 +1302,7 @@ pace = function() {
             ' m/s</small></span><span class="price">' +
             (max ? "MAX" : fmt(c)) +
             "<small>" +
-            (max ? "" : "coins") +
+            (max ? "" : "StrideCoin") +
             "</small></span>";
         });
       }
@@ -1366,7 +1366,7 @@ pace = function() {
       scooterArt.innerHTML =
         '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><circle cx="48" cy="136" r="7" fill="#173e3d"/><circle cx="125" cy="136" r="7" fill="#173e3d"/><path d="M48 128 H125 L116 75 H130" fill="none" stroke-width="5"/><path d="M49 128 H125" stroke="#f6a34c" stroke-width="7"/><circle cx="80" cy="31" r="14" fill="#fff6e9" stroke-width="4"/><path d="M80 46 L76 89 M78 55 L99 73 L116 75 M76 89 L65 120 L79 124 M76 89 L91 119 L105 124" fill="none" stroke-width="5"/><path d="M65 123 H81 M91 123 H108" stroke="var(--shoe-color)" stroke-width="7"/></g>';
       scene.appendChild(scooterArt);
-    const scooterCost = 60000;
+    const scooterCost = 600000;
       const baseRender = render;
       render = function () {
         baseRender();
@@ -1389,7 +1389,7 @@ pace = function() {
               ? scooterCost.toExponential(2)
               : "LOCKED") +
           "<small>" +
-          (unlocked && !owned ? "coins" : "") +
+          (unlocked && !owned ? "StrideCoin" : "") +
           "</small></span>";
         runner.style.display = owned ? "none" : "";
         scooterArt.style.display = owned ? "block" : "none";
@@ -1529,7 +1529,7 @@ pace = function() {
               '</small></span><span class="price">' +
               (maxed ? "MAX" : fmt(cost)) +
               "<small>" +
-              (maxed ? "" : "coins") +
+              (maxed ? "" : "StrideCoin") +
               "</small></span>";
           b.dataset.signature = signature;
         });
@@ -1557,7 +1557,7 @@ pace = function() {
         }
         requestAnimationFrame(animateScenery);
       }
-        const roadCost = 600000;
+        const roadCost = 6000000;
         const roadButton = document.createElement("button");
         roadButton.type = "button"; roadButton.className = "upgrade"; $("shop").appendChild(roadButton);
         const roadPanel = document.createElement("section");
@@ -1575,7 +1575,7 @@ pace = function() {
         const owned = state.roadScooter === true;
         roadButton.style.display = state.scooter === true && !owned ? "" : "none";
         roadButton.disabled = state.coins < roadCost;
-        roadButton.innerHTML = '<span class="icon">🛵</span><span class="info"><strong>Road Scooter</strong><small>35 m/s · rides 2 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(roadCost) + '<small>coins</small></span>';
+        roadButton.innerHTML = '<span class="icon">🛵</span><span class="info"><strong>Road Scooter</strong><small>35 m/s · rides 2 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(roadCost) + '<small>StrideCoin</small></span>';
         roadPanel.style.display = owned ? "" : "none"; roadArt.style.display = owned ? "block" : "none";
           $("next").previousElementSibling.textContent = owned && state.roadFueling ? "Resumes at" : "Next benchmark";
           if (owned && state.roadFueling) $("next").textContent = fixed(35) + " m/s";
@@ -1592,7 +1592,7 @@ pace = function() {
         roadPanel.innerHTML = '<strong>Road scooter fuel</strong><p style="margin:6px 0">' + (state.roadFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p>';
         roadPanel.innerHTML += '<div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#2da88d;width:' + pct + '%"></div></div>';
         };
-        const carCost = 3000000;
+        const carCost = 30000000;
         const carButton = document.createElement("button");
         carButton.type = "button"; carButton.className = "upgrade"; roadButton.after(carButton);
         const carArt = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -1607,7 +1607,7 @@ pace = function() {
         const owned = state.car === true;
         carButton.style.display = state.roadScooter === true && !owned ? "" : "none";
         carButton.disabled = state.coins < carCost;
-        carButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>Beat-up Car</strong><small>45 m/s · drives 3 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(carCost) + '<small>coins</small></span>';
+        carButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>Beat-up Car</strong><small>45 m/s · drives 3 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(carCost) + '<small>StrideCoin</small></span>';
         carArt.style.display = owned ? "block" : "none";
         if (!owned) return;
         roadArt.style.display = "none"; roadPanel.style.display = "";
@@ -1620,7 +1620,7 @@ pace = function() {
         const phase = state.carPhase || 0, pct = state.carFueling ? (phase - 180) / 20 * 100 : (180 - phase) / 180 * 100, remaining = Math.ceil(state.carFueling ? 200 - phase : 180 - phase);
         roadPanel.innerHTML = '<strong>Beat-up car fuel</strong><p style="margin:6px 0">' + (state.carFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p><div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#7da88d;width:' + pct + '%"></div></div>';
         };
-const carOffers = [{name:"Mid-range Sedan",speed:60,drive:240,cost:1e7}, {name:"High-end Car",speed:80,drive:300,cost:3e7}, {name:"Race Car",speed:100,drive:360,cost:1e8}];
+const carOffers = [{name:"Mid-range Sedan",speed:60,drive:240,cost:1e8}, {name:"High-end Car",speed:80,drive:300,cost:3e8}, {name:"Race Car",speed:100,drive:360,cost:1e9}];
 const nextCarButton = document.createElement("button"); nextCarButton.type = "button"; nextCarButton.className = "upgrade"; carButton.after(nextCarButton);
 nextCarButton.addEventListener("click", () => { advance(); const level = Number.isInteger(state.carTier) ? state.carTier : 0, offer = carOffers[level]; if (state.car === true && offer && state.coins >= offer.cost) { state.coins -= offer.cost; state.carTier = level + 1; state.carPhase = 0; state.carFueling = false; reward(); save(); } render(); });
 const tierArt = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tierArt.setAttribute("viewBox", "0 0 200 140"); tierArt.setAttribute("aria-hidden", "true"); tierArt.style.cssText = carArt.style.cssText; scene.appendChild(tierArt);
@@ -1631,7 +1631,7 @@ render = function() {
   previousCarRender();
   const owned = state.car === true, level = owned ? Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0)) : 0, offer = carOffers[level];
   nextCarButton.style.display = owned && offer ? "" : "none";
-  if (offer) { nextCarButton.disabled = state.coins < offer.cost; nextCarButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s · drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>coins</small></span>'; }
+  if (offer) { nextCarButton.disabled = state.coins < offer.cost; nextCarButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s · drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>StrideCoin</small></span>'; }
   if (!owned || level === 0) { tierArt.style.display = "none"; return; }
   const spec = carSpec(); carArt.style.display = "none"; tierArt.style.display = "block";
   if (drawnCarTier !== level) {
@@ -1693,13 +1693,13 @@ const clothes = [["rain","rainJacket",10000],["snow","winterCoat",25000]];
 clothes.forEach(([id,key,cost]) => $(id+"-gear").onclick = () => { advance(); if (state[key] !== true && state.coins >= cost) { state.coins -= cost; state[key] = true; save(); render(); } });
 setInterval(() => {
 const n = Date.now(), w = weatherAt(n), p = Math.round((1 - weatherFactor(n)) * 100);
-$("weather-impact").textContent = "Current: " + w + ": " + (p ? "-" + p + "% pace and coins" : "no penalty");
+$("weather-impact").textContent = "Current: " + w + ": " + (p ? "-" + p + "% pace and StrideCoin" : "no penalty");
 const badge = document.querySelector(".weather-badge");
 badge.textContent = ["Dawn","Day","Dusk","Night"][Math.floor(n / 60000) % 4] + " - " + w[0].toUpperCase() + w.slice(1) + (p ? " -" + p + "%" : "");
 badge.setAttribute("aria-label", badge.textContent + (p ? " pace penalty" : " without pace penalty"));
 clothes.forEach(([id,key,cost]) => {
 $(id+"-gear").disabled = state[key] === true || state.coins < cost;
-$(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " coins";
+$(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " StrideCoin";
 });
 }, 250);
 })();
@@ -1735,28 +1735,28 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " coins
   }
   if (window.strideRecap) {
     const r = window.strideRecap, recap = note("recap");
-    recap.textContent = "Welcome back! Away " + duration(r.elapsed) + "; counted " + duration(r.away) + " (8h cap). Earned " + fmt(r.coinsEarned) + " coins and covered " + fmt(r.earned) + " m.";
+    recap.textContent = "Welcome back! Away " + duration(r.elapsed) + "; counted " + duration(r.away) + " (8h cap). Earned " + fmt(r.coinsEarned) + " StrideCoin and covered " + fmt(r.earned) + " m.";
     rate.after(recap);
   }
   billing.textContent = "Estimates use current weather and boost. Vehicle phases and weather can change income.";
   function updateInsights() {
     const now = Date.now(), factor = weatherFactor(now), mult = state.permanentBoost === true || Number(state.boostUntil) > now ? 2 : 1;
     const income = pace() * factor * mult * routeSpeed() * routeCoins();
-    rate.textContent = "Current income: " + fixed(income) + " coins/s. Estimates assume this rate stays constant.";
+    rate.textContent = "Current income: " + fixed(income) + " StrideCoin/s. Estimates assume this rate stays constant.";
     let bonus = 0;
     while (state.distanceGoal < 300 && state.distance >= target(state.distanceGoal)) {
       bonus += target(state.distanceGoal) * 0.1;
       state.distanceGoal++;
     }
-    if (bonus > 0 && Number.isFinite(state.coins + bonus)) { state.coins += bonus; message("Distance milestone reached! +" + fmt(bonus) + " coins."); save(); }
-    goal.textContent = state.distanceGoal >= 300 ? "Distance milestones complete!" : "Next distance goal: " + fmt(target(state.distanceGoal)) + " m - reward " + fmt(target(state.distanceGoal) * 0.1) + " coins.";
+    if (bonus > 0 && Number.isFinite(state.coins + bonus)) { state.coins += bonus; message("Distance milestone reached! +" + fmt(bonus) + " StrideCoin."); save(); }
+    goal.textContent = state.distanceGoal >= 300 ? "Distance milestones complete!" : "Next distance goal: " + fmt(target(state.distanceGoal)) + " m - reward " + fmt(target(state.distanceGoal) * 0.1) + " StrideCoin.";
     const next = (Math.floor(now / 90000) + 1) * 90000;
-    weather.textContent = "Next weather: " + weatherAt(next) + " in " + duration((next - now) / 1000) + ". Rain slows pace and coins by 25% (5% with jacket); snow by 40% (10% with coat).";
+    weather.textContent = "Next weather: " + weatherAt(next) + " in " + duration((next - now) / 1000) + ". Rain slows pace and StrideCoin by 25% (5% with jacket); snow by 40% (10% with coat).";
     details.forEach((p, i) => {
       if (state.levels[i] >= 500) { p.textContent = "Maximum level"; return; }
       const c = cost(i), g = gain(i) * factor * mult * routeSpeed() * routeCoins();
       const eta = c <= state.coins ? "ready" : income > 0 ? duration((c - state.coins) / income) : "waiting for movement";
-      p.textContent = "Afford: " + eta + " | +" + fixed(g) + " coins/s while running | running payback: " + duration(c / g);
+      p.textContent = "Afford: " + eta + " | +" + fixed(g) + " StrideCoin/s while running | running payback: " + duration(c / g);
     });
   }
   updateInsights(); setInterval(updateInsights, 250);
@@ -1822,7 +1822,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " coins
 (() => {
   const card = document.createElement("section");
   card.className = "fun-card";
-  card.innerHTML = '<h2>Choose your route</h2><p>Park: normal pace, 1 coin per meter. Trail: 85% distance speed, 1.5 coins per meter (27.5% more coins per second). Routes apply offline.</p><div class="route-buttons"><button type="button" data-route="park">Park</button><button type="button" data-route="trail">Trail</button></div><p class="route-info"></p><h2>Short missions</h2><p class="mission-info"></p><progress aria-label="Mission progress"></progress>';
+  card.innerHTML = '<h2>Choose your route</h2><p>Park: normal pace, 1 StrideCoin per meter. Trail: 85% distance speed, 1.5 StrideCoin per meter (27.5% more StrideCoin per second). Routes apply offline.</p><div class="route-buttons"><button type="button" data-route="park">Park</button><button type="button" data-route="trail">Trail</button></div><p class="route-info"></p><h2>Short missions</h2><p class="mission-info"></p><progress aria-label="Mission progress"></progress>';
   document.querySelector(".stats").after(card);
   const park = card.querySelector('[data-route="park"]'), trail = card.querySelector('[data-route="trail"]'), info = card.querySelector(".route-info"), mission = card.querySelector(".mission-info"), bar = card.querySelector("progress");
   const missions = [
@@ -1840,7 +1840,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " coins
       if (n < m.goal) break;
       earned += m.reward; count++; state.missionStage++;
     }
-    if (earned) { state.coins += earned; save(); message("Mission" + (count > 1 ? "s" : "") + " complete! +" + fmt(earned) + " coins."); }
+    if (earned) { state.coins += earned; save(); message("Mission" + (count > 1 ? "s" : "") + " complete! +" + fmt(earned) + " StrideCoin."); }
     const active = state.route === "trail" && state.distance >= 500, now = Date.now();
     park.setAttribute("aria-pressed", String(!active)); trail.setAttribute("aria-pressed", String(active)); trail.disabled = state.distance < 500;
     const boost = state.permanentBoost === true || Number(state.boostUntil) > now ? 2 : 1;
@@ -1848,7 +1848,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " coins
     const m = missions[state.missionStage];
     if (m) {
       const n = m.kind === "distance" ? state.distance : runningPace();
-      mission.textContent = (state.missionStage + 1) + "/" + missions.length + ": " + m.label + " - " + fixed(Math.min(n, m.goal)) + "/" + fixed(m.goal) + (m.kind === "distance" ? " m" : " m/s") + ". Reward: " + fmt(m.reward) + " coins. Distance counts offline.";
+      mission.textContent = (state.missionStage + 1) + "/" + missions.length + ": " + m.label + " - " + fixed(Math.min(n, m.goal)) + "/" + fixed(m.goal) + (m.kind === "distance" ? " m" : " m/s") + ". Reward: " + fmt(m.reward) + " StrideCoin. Distance counts offline.";
       bar.max = m.goal; bar.value = Math.min(n, m.goal);
     } else { mission.textContent = "Starter missions complete!"; bar.max = 1; bar.value = 1; }
   }
