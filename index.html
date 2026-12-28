@@ -2193,7 +2193,7 @@ const panel = document.createElement("section");
 panel.className = "visual-settings"; panel.dataset.page = "settings"; panel.hidden = true;
 panel.innerHTML = `<h2>Settings</h2><p>Visual preferences</p>
 <label><input type="checkbox"><span><strong>Changing scenery</strong><br><small>Visit towns, cities and countryside</small></span></label>
-<label><input type="checkbox"><span><strong>Speed effects</strong><br><small>Wind streaks and moving road; respects reduced motion</small></span></label>`;
+<label><input type="checkbox"><span><strong>Speed effects</strong><br><small>Wind streaks, moving road and buildings; respects reduced motion</small></span></label>`;
 main.appendChild(panel);
 const btn = document.createElement("button");
 btn.type = "button"; btn.dataset.target = "settings"; btn.textContent = "Settings"; nav.appendChild(btn);
@@ -2213,6 +2213,27 @@ try { localStorage.setItem("idle-stride-visual-v1", JSON.stringify(opts)); } cat
 }));
 applyVisuals();
 setInterval(() => { if (!document.hidden && pace() >= .1 && ++ticks >= 90) { ticks = 0; view = (view + 1) % views.length; applyVisuals(); } }, 1000);
+})();
+</script>
+<style>
+@keyframes buildings-pass { to { transform:translateX(-100%); } }
+.scenery-town,.scenery-city { animation:buildings-pass 15s linear infinite; animation-play-state:var(--road-play,running); }
+.scenery.scenery-copy { left:100%; }
+.scene[data-fx="off"] .scenery-town,.scene[data-fx="off"] .scenery-city { animation-play-state:paused; }
+@media (prefers-reduced-motion:reduce) { .scenery-town,.scenery-city { animation:none; } }
+</style>
+<script>
+document.querySelectorAll(".scenery-town,.scenery-city").forEach(s => { const copy = s.cloneNode(true); copy.classList.add("scenery-copy"); s.parentNode.appendChild(copy); });
+(() => {
+const buildings = document.querySelectorAll(".scenery-town,.scenery-city"), priorRender = render;
+render = function() {
+priorRender();
+const rate = 3 / parseFloat(scene.style.getPropertyValue("--road-time"));
+buildings.forEach(e => e.getAnimations().forEach(a => {
+if (a.animationName === "buildings-pass" && Math.abs(a.playbackRate - rate) > .001) a.updatePlaybackRate(rate);
+}));
+};
+render();
 })();
 </script>
 </body>
