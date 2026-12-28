@@ -2124,6 +2124,97 @@ const pump = art.querySelector(".car-pump"); if (pump) pump.style.display = stat
 const priorRender = render; render = function() { priorRender(); updateCarArt(); }; render();
 })();
 </script>
+<style>
+.speed-fx { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; opacity:var(--wind-opacity,0); transition:opacity .5s; }
+.speed-lane { position:absolute; inset:0; animation:speed-wind var(--wind-time,4s) linear infinite; }
+.speed-lane:nth-child(2) { animation-delay:-.6s; }
+.speed-lane:nth-child(3) { animation-delay:-1.2s; }
+.speed-lane:before,.speed-lane:after { content:""; position:absolute; height:2px; width:18%; border-radius:3px; background:linear-gradient(90deg,transparent,#fff9); }
+.speed-lane:before { top:42%; left:12%; }
+.speed-lane:after { top:72%; left:60%; width:12%; }
+@keyframes speed-wind { from { transform:translateX(100%); } to { transform:translateX(-100%); } }
+.scene .ground:after { animation-duration:var(--road-time,3s); animation-direction:reverse; animation-play-state:var(--road-play,running); }
+.speed-lane { animation-play-state:var(--road-play,running); }
+@media (prefers-reduced-motion:reduce) { .speed-fx { display:none; } .scene .ground:after { animation:none; } }
+</style>
+<script>
+(() => {
+const wind = document.createElement("div"); wind.className = "speed-fx"; wind.setAttribute("aria-hidden", "true");
+wind.innerHTML = '<div class="speed-lane"></div>'.repeat(3); scene.appendChild(wind);
+function updateSpeedFx() {
+const v = Math.max(0, pace() * weatherFactor(Date.now()) * routeSpeed() * (state.permanentBoost === true || Number(state.boostUntil) > Date.now() ? 2 : 1));
+const level = Math.min(1, Math.log1p(Math.max(0, v - 2) / 3) / Math.log(1 + 58 / 3));
+scene.style.setProperty("--wind-opacity", level * .8);
+scene.style.setProperty("--wind-time", (5 - 3.2 * level) + "s");
+scene.style.setProperty("--road-time", Math.max(.55, 5 / (1 + Math.sqrt(v) / 2)) + "s");
+scene.style.setProperty("--road-play", v < .1 ? "paused" : "running");
+}
+const speedRender = render; render = function() { speedRender(); updateSpeedFx(); }; render();
+})();
+</script>
+<style>
+.game-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.game-nav button { font-size:12px; padding:0 2px; }
+.scenery { position:absolute; left:0; bottom:52px; width:100%; height:120px; z-index:1; pointer-events:none; opacity:0; transition:opacity 2s; }
+.scene[data-view="town"] .scenery-town, .scene[data-view="city"] .scenery-city, .scene[data-view="country"] .scenery-country { opacity:1; }
+.scene[data-time="night"] .scenery { filter:brightness(.55); }
+.scene[data-fx="off"] .speed-fx { display:none; }
+.scene[data-fx="off"] .ground:after { animation:none; }
+.visual-settings { padding:18px; border-radius:18px; background:#e6f1e9; }
+.visual-settings label { display:flex; align-items:center; gap:12px; margin:12px 0; padding:14px; border-radius:12px; background:white; }
+.visual-settings input { width:22px; height:22px; accent-color:#32775d; flex:0 0 22px; }
+@media (prefers-reduced-motion:reduce) { .scenery { transition:none; } }
+</style>
+<script>
+(() => {
+const stage = document.querySelector(".scene"), layers = document.createElement("div");
+layers.setAttribute("aria-hidden", "true");
+stage.insertBefore(layers, stage.querySelector(".ground"));
+layers.innerHTML = `
+<svg class="scenery scenery-town" viewBox="0 0 480 120" preserveAspectRatio="none">
+<path fill="#e8bea0" d="M16 120V78h64v42z M128 120V68h58v52z M302 120V82h64v38z M408 120V70h62v50z"/>
+<path fill="#a96f65" d="M8 78l40-30 40 30z M120 68l37-28 37 28z M294 82l40-25 40 25z M400 70l39-30 39 30z"/>
+<path fill="#f8eac9" d="M25 88h12v12H25z M57 88h12v12H57z M139 79h12v12h-12z M166 79h12v12h-12z M315 91h12v12h-12z M422 82h12v12h-12z M449 82h12v12h-12z"/>
+<path fill="#6b8270" d="M101 120V82h8v38z M387 120V83h8v37z"/><circle fill="#6fa480" cx="105" cy="76" r="17"/><circle fill="#6fa480" cx="391" cy="77" r="17"/>
+</svg>
+<svg class="scenery scenery-city" viewBox="0 0 480 120" preserveAspectRatio="none">
+<path fill="#718b96" d="M0 120V72h36v48z M42 120V40h42v80z M90 120V63h42v57z M140 120V25h48v95z M196 120V58h44v62z M248 120V38h50v82z M307 120V65h44v55z M359 120V28h46v92z M413 120V70h67v50z"//>
+<path stroke="#eddfb9" stroke-width="4" stroke-dasharray="6 9" d="M5 84h26 M5 100h26 M48 53h30 M48 72h30 M48 90h30 M146 42h36 M146 60h36 M146 78h36 M254 52h38 M254 70h38 M254 88h38 M365 42h34 M365 60h34 M365 78h34 M420 85h54 M420 101h54"/>
+</svg>
+<svg class="scenery scenery-country" viewBox="0 0 480 120" preserveAspectRatio="none">
+<path fill="#69977a" d="M10 116l35-72 35 72z M72 116l27-58 27 58z M310 116l30-68 30 68z M360 116l32-78 32 78z M415 116l26-61 26 61z"/>
+<path fill="#c78f7a" d="M175 120V75h90v45z"/><path fill="#98665d" d="M166 76l54-34 54 34z"/>
+<path fill="#f5dec0" d="M210 89h22v31h-22z M185 85h14v12h-14z M242 85h14v12h-14z"/>
+<path stroke="#e9d5b5" stroke-width="4" d="M0 106h170 M280 106h200 M20 94v26 M65 94v26 M110 94v26 M150 94v26 M300 94v26 M345 94v26 M390 94v26 M435 94v26"/>
+</svg>
+`;
+const main = document.querySelector("main"), nav = document.querySelector(".game-nav");
+const panel = document.createElement("section");
+panel.className = "visual-settings"; panel.dataset.page = "settings"; panel.hidden = true;
+panel.innerHTML = `<h2>Settings</h2><p>Visual preferences</p>
+<label><input type="checkbox"><span><strong>Changing scenery</strong><br><small>Visit towns, cities and countryside</small></span></label>
+<label><input type="checkbox"><span><strong>Speed effects</strong><br><small>Wind streaks and moving road; respects reduced motion</small></span></label>`;
+main.appendChild(panel);
+const btn = document.createElement("button");
+btn.type = "button"; btn.dataset.target = "settings"; btn.textContent = "Settings"; nav.appendChild(btn);
+const heading = main.querySelector('h2[data-page="more"]'); if (heading) heading.textContent = "Save & more";
+const picks = panel.querySelectorAll("input");
+let opts = { scenery:true, speed:true };
+try {
+const saved = JSON.parse(localStorage.getItem("idle-stride-visual-v1") || "{}") || {};
+opts.scenery = saved.scenery !== false; opts.speed = saved.speed !== false;
+} catch (e) {}
+picks[0].checked = opts.scenery; picks[1].checked = opts.speed;
+const views = ["town","park","city","park","country","park"]; let view = 0, ticks = 0;
+function applyVisuals() { stage.dataset.view = opts.scenery ? views[view] : "park"; stage.dataset.fx = opts.speed ? "on" : "off"; }
+picks.forEach(p => p.addEventListener("change", () => {
+opts.scenery = picks[0].checked; opts.speed = picks[1].checked; applyVisuals();
+try { localStorage.setItem("idle-stride-visual-v1", JSON.stringify(opts)); } catch (e) {}
+}));
+applyVisuals();
+setInterval(() => { if (!document.hidden && pace() >= .1 && ++ticks >= 90) { ticks = 0; view = (view + 1) % views.length; applyVisuals(); } }, 1000);
+})();
+</script>
 </body>
 </html>
 
