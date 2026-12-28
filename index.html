@@ -828,7 +828,7 @@ if (state.levels[0] > 100) { state.legacyShoeLevel = state.levels[0]; state.leve
           total += upgrades[0].gain * Math.pow(1.15, n) * shoeBoost(n);
         return total;
       }
-function runningPace() { return 1 + (5 * Math.min(100, state.levels[0]) + state.levels[1] + state.levels[2]) * 11 / 1500; }
+function runningPace() { return 1 + (55 * Math.min(100, state.levels[0]) + 77 * state.levels[1] + 66 * state.levels[2]) / 1500; }
 
       function scooterPace() {
         return 15 * (1 + 0.0125 * state.batteryLevels[0]);
@@ -959,7 +959,7 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
         }
         return meters;
       }
-function routeSpeed() { return 1 + [1000,5000,10000,42195,100000,500000,1000000,3000000].filter(d => state.distance >= d).length * 0.01; } function routeCoins() { return 1; }
+function routeSpeed() { return 1 + ([1000,5000,10000,42195,100000,500000,1000000,3000000].filter(d => state.distance >= d).length + Math.min(6, Math.max(0, state.awarded || 0))) * 0.01; } function routeCoins() { return 1; }
       if (state.scooter === true) initBattery();
       let lastTick = Date.now(),
         lastSaved = lastTick;
@@ -1071,7 +1071,7 @@ pace = function() {
       }
     function cost(i, level = state.levels[i]) { return Math.ceil(upgrades[i].base * Math.pow(1.14, Math.min(level, 100)) * Math.pow(1.01, Math.max(0, level - 100))); }
 
-function gain(i) { return state.levels[i] < (i === 0 ? 100 : 500) ? (i === 0 ? 55 : 11) / 1500 : 0; }
+function gain(i) { return state.levels[i] < (i === 0 ? 100 : 500) ? [55, 77, 66][i] / 1500 : 0; }
 
       function reward() {
         const r = rank(pace());
@@ -1121,6 +1121,7 @@ function gain(i) { return state.levels[i] < (i === 0 ? 100 : 500) ? (i === 0 ? 5
         $("shop").appendChild(b);
         return b;
       });
+    $("shop").insertBefore(buttons[2], buttons[1]);
       const shoeNames = [
         "Beach Flip-Flops",
         "Holey Sneakers",
@@ -1922,6 +1923,19 @@ medals.forEach(([icon,name,goal,requirement]) => { const b = document.createElem
 grid.before(detail); grid.addEventListener("click", () => detail.scrollIntoView({block:"nearest"}));
 function updateMedals() { [...grid.children].forEach((b,i) => { const ok = state.distance >= medals[i][2]; b.classList.toggle("earned",ok); b.querySelector("small").textContent = ok ? "Unlocked" : "Locked"; }); }
 updateMedals(); setInterval(updateMedals,1000);
+grid.insertAdjacentHTML("beforebegin","<h3>Distance</h3>");
+grid.insertAdjacentHTML("afterend",'<h3>Speed</h3><div class="medal-grid speed-medals"></div>');
+const speedGrid = panel.querySelector(".speed-medals");
+const speedMedals = [["&#127939;","First Jog",2.5],["&#128095;","Fast Feet",5],["&#128168;","Sprinter",10],["&#128293;","Blazing Pace",20],["&#9889;","Speed Demon",40],["&#128640;","Warp Rider",80]];
+speedMedals.forEach(([icon,name,goal],i) => {
+const b = document.createElement("button"); b.type = "button"; b.innerHTML = '<span>'+icon+'</span><b>'+name+'</b><small></small>';
+b.onclick = () => { detail.textContent = name + ": Reach " + goal + " m/s base pace (before weather, achievements and boosts). " + (state.awarded > i ? "Unlocked" : "Locked") + " · +1% speed"; };
+speedGrid.append(b);
+});
+speedGrid.addEventListener("click", () => detail.scrollIntoView({block:"nearest"}));
+function updateSpeedMedals() { [...speedGrid.children].forEach((b,i) => { const ok = state.awarded > i, old = b.classList.contains("earned"); b.classList.toggle("earned",ok); b.querySelector("small").textContent = ok ? "Unlocked" : "Locked"; if (old !== ok && detail.textContent.startsWith(speedMedals[i][1] + ": Reach ")) b.onclick(); }); }
+updateSpeedMedals(); setInterval(updateSpeedMedals,1000);
+
 
 nav.querySelector('[data-target="run"]').textContent = "Move";
 document.body.append(nav);
@@ -1988,6 +2002,9 @@ document.getElementById("rain-gear").closest("section").classList.add("weather-g
 .bird-pass, .car-pass { position:absolute; left:100%; z-index:5; pointer-events:none; font-size:22px; animation:scene-pass 70s linear infinite; }
 .bird-pass { top:25%; display:none; } .scene[data-weather="clear"] .bird-pass { display:block; }
 .car-pass { bottom:10%; animation-duration:90s; animation-delay:20s; }
+.car-pass { width:220px; height:94px; bottom:14%; z-index:1; animation-name:car-cross; }
+.car-pass svg { display:block; width:100%; height:100%; }
+@keyframes car-cross { 0% { left:100%; opacity:1; } 16% { left:-230px; opacity:1; } 17%,100% { left:-230px; opacity:0; } }
 @keyframes scene-pass { 0% { left:100%; opacity:1; } 16% { left:-100px; opacity:1; } 17%,100% { left:-100px; opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .bird-pass, .car-pass { display:none !important; } }
 @media (prefers-reduced-motion:reduce) { .soft-precip { animation:none; } .flyby:not([hidden]) { animation-duration:30s; } .runner.kit-changing .stride-arm { animation:none!important; } }
@@ -2006,6 +2023,7 @@ document.getElementById("rain-gear").closest("section").classList.add("weather-g
 (() => {
 const scene = document.querySelector(".scene"), runner = document.querySelector(".runner"), body = runner.querySelector(".stride-body");
 scene.insertAdjacentHTML("beforeend", '<span class="bird-pass" aria-hidden="true">🕊 🕊</span><span class="car-pass" aria-hidden="true">🚗</span>');
+scene.querySelector(".car-pass").innerHTML = '<svg viewBox="0 0 150 64" xmlns="http://www.w3.org/2000/svg"><path d="M5 39 Q6 32 24 30 L40 12 Q45 7 55 7 H95 Q105 7 114 29 L135 32 Q145 34 145 42 V51 H5Z" fill="#d87957" stroke="#173e3d" stroke-width="3" stroke-linejoin="round"/><path d="M42 29 L50 13 H70 V29Z M76 13 H94 Q101 13 108 29 H76Z" fill="#b6d1e1" stroke="#173e3d" stroke-width="2"/><circle cx="30" cy="51" r="10" fill="#173e3d"/><circle cx="119" cy="51" r="10" fill="#173e3d"/><circle cx="30" cy="51" r="4" fill="#d6e3dc"/><circle cx="119" cy="51" r="4" fill="#d6e3dc"/><path d="M6 39 H15" stroke="#fff6d9" stroke-width="4"/></svg>';
 const birdSpan = scene.querySelector(".bird-pass");
 birdSpan.innerHTML = '<svg class="bird" viewBox="0 0 32 18" width="30" height="17" fill="#36554a"><path class="wing-l" d="M16 11 Q9 1 1 4 Q4 11 16 13Z"/><path class="wing-r" d="M16 11 Q23 1 31 4 Q28 11 16 13Z"/><ellipse cx="16" cy="11" rx="3" ry="2"/></svg>';
 birdSpan.append(birdSpan.firstElementChild.cloneNode(true));
@@ -2292,7 +2310,8 @@ opts.scenery = saved.scenery !== false; opts.speed = saved.speed !== false;
 } catch (e) {}
 picks[0].checked = opts.scenery; picks[1].checked = opts.speed;
 const views = ["town","park","city","park","country","park"]; let view = 0, ticks = 0;
-function applyVisuals() { stage.dataset.view = opts.scenery ? views[view] : "park"; stage.dataset.fx = opts.speed ? "on" : "off"; }
+function applyVisuals() { const wanted = opts.scenery ? views[view] : "park"; if (!stage.dataset.nextView) stage.dataset.view = wanted; stage.dataset.nextView = wanted; stage.dataset.fx = opts.speed ? "on" : "off"; }
+
 picks.forEach(p => p.addEventListener("change", () => {
 opts.scenery = picks[0].checked; opts.speed = picks[1].checked; applyVisuals();
 try { localStorage.setItem("idle-stride-visual-v1", JSON.stringify(opts)); } catch (e) {}
@@ -2514,6 +2533,72 @@ renderShoes();
 .weather-badge { top: 52px; }
 }
 </style>
+<style>
+.area-layer { position:absolute; left:0; bottom:52px; width:100%; height:120px; z-index:1; pointer-events:none; overflow:hidden; }
+.area-layer .scenery { bottom:0; opacity:1 !important; transition:none; }
+.scenery-country { animation:buildings-pass 15s linear infinite; animation-play-state:var(--road-play,running); }
+.scene[data-fx="off"] .scenery-country { animation-play-state:paused; }
+@media (prefers-reduced-motion:reduce) { .scenery-country { animation:none; } }
+</style>
+<script>
+(() => {
+const stage = document.querySelector(".scene"), groups = {};
+["town","city","country"].forEach(name => {
+const nodes = [...stage.querySelectorAll(".scenery-" + name)], group = document.createElement("div");
+group.className = "area-layer"; stage.insertBefore(group, stage.querySelector(".ground"));
+nodes.forEach(node => group.appendChild(node));
+if (name === "country" && nodes[0]) { const copy = nodes[0].cloneNode(true); copy.classList.add("scenery-copy"); group.appendChild(copy); }
+groups[name] = group;
+});
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let current = stage.dataset.view || "park", next = current, progress = 1, last = 0;
+function place(name, clip) { const g = groups[name]; if (g) { g.style.visibility = "visible"; g.style.clipPath = clip; } }
+function paint() {
+Object.values(groups).forEach(g => g.style.visibility = "hidden");
+if (progress >= 1) { place(current, "none"); return; }
+const b = 100 * (1 - progress);
+place(current, "inset(0 " + (100 - b) + "% 0 0)");
+place(next, "inset(0 0 0 " + b + "%)");
+}
+let start = null;
+new MutationObserver(() => {
+const wanted = stage.dataset.nextView || "park";
+if (wanted === next) return;
+if (progress < 1) current = progress < .5 ? current : next;
+next = wanted; progress = current === next ? 1 : 0; last = null; start = null; paint();
+}).observe(stage, { attributes:true, attributeFilter:["data-next-view"] });
+function tick() {
+if (progress < 1) {
+if (reduced.matches || stage.dataset.fx === "off") progress = 1;
+else {
+const g = groups[current] || groups[next];
+const a = g && g.querySelector(".scenery").getAnimations().find(a => a.animationName === "buildings-pass");
+if (a && a.currentTime != null) {
+const time = a.currentTime, phase = ((time % 15000) + 15000) % 15000;
+if (start === null && last !== null && phase < last) start = time - phase;
+last = phase;
+if (start !== null) progress = Math.min(1, Math.max(0, (time - start) / 15000));
+}
+}
+if (progress >= .5 && stage.dataset.view !== next) stage.dataset.view = next;
+if (progress >= 1) current = next;
+paint();
+}
+requestAnimationFrame(tick);
+}
+const previous = render;
+render = function() {
+previous();
+const rate = 3 / (parseFloat(stage.style.getPropertyValue("--road-time")) || 3);
+groups.country.querySelectorAll(".scenery").forEach(e => e.getAnimations().forEach(a => {
+if (a.animationName === "buildings-pass" && Math.abs(a.playbackRate - rate) > .001) a.updatePlaybackRate(rate);
+}));
+};
+paint(); render(); requestAnimationFrame(tick);
+const sceneryToggle = document.querySelector(".visual-settings input");
+if (sceneryToggle) sceneryToggle.addEventListener("change", () => { current = stage.dataset.nextView || "park"; stage.dataset.view = current; next = current; progress = 1; paint(); });
+})();
+</script>
 </body>
 </html>
 
