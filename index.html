@@ -922,7 +922,7 @@
         if (state.battery <= 0) state.charging = true;
         if (state.battery >= cap) state.charging = false;
       }
-      function travel(seconds) {
+      function travel(seconds) { if (state.car === true || state.roadScooter === true) recoverEndurance(seconds);
         if (state.car === true) { const spec = carSpec(), cycle = spec.drive + spec.fuel; const phase = Number.isFinite(state.carPhase) && state.carPhase >= 0 && state.carPhase < cycle ? state.carPhase : 0; const end = phase + seconds; const moving = Math.floor(end / cycle) * spec.drive + Math.min(end % cycle, spec.drive) - Math.min(phase, spec.drive); state.carPhase = end % cycle; state.carFueling = state.carPhase >= spec.drive; return moving * spec.speed; }
           if (state.roadScooter === true) { const phase = Number.isFinite(state.roadPhase) && state.roadPhase >= 0 && state.roadPhase < 140 ? state.roadPhase : 0; const end = phase + seconds; const moving = Math.floor(end / 140) * 120 + Math.min(end % 140, 120) - Math.min(phase, 120); state.roadPhase = end % 140; state.roadFueling = state.roadPhase >= 120; return moving * 35; }
                   if (state.scooter !== true) return pace() * seconds;
@@ -946,7 +946,7 @@
               seconds = 0;
             }
           } else {
-            const duration = state.battery / ride;
+            const duration = state.battery / ride; recoverEndurance(Math.min(seconds, duration));
             if (seconds >= duration) {
               meters += state.battery;
               seconds -= duration;
@@ -974,6 +974,7 @@ gain = i => Math.max(0, strideRunCurve(strideRawRun() + strideRawGain(i)) - runn
 function enduranceCap() {
   return 60 + Math.min(240, Math.sqrt(Math.max(0, Number(state.cardioSeconds) || 0)) * 0.5);
 }
+function recoverEndurance(seconds) { const cap = enduranceCap(); let energy = Number(state.endurance); if (!Number.isFinite(energy) || energy < 0) energy = cap; state.endurance = Math.min(cap, energy + Math.max(0, seconds) * 2); if (state.endurance >= cap - 1e-9) { state.endurance = cap; state.recovering = false; } }
 function enduranceTravel(seconds) {
   const run = runningPace(), walk = Math.min(1.4, run);
   let cap = enduranceCap(), energy = Number(state.endurance);
