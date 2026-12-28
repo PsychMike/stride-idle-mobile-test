@@ -818,6 +818,9 @@
       } catch (e) {
         storageOK = false;
       }
+let unlimitedTestCoins = false;
+function spendableCoins() { return unlimitedTestCoins ? Number.MAX_VALUE : state.coins; }
+function spendCoins(cost) { if (!unlimitedTestCoins) state.coins -= cost; }
 if (state.levels[0] > 100) { state.legacyShoeLevel = state.levels[0]; state.levels[0] = 100; }
       function shoeBoost(n) {
         return Math.pow(1.5, Math.floor((n + 1) / 10));
@@ -962,7 +965,10 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
         }
         return meters;
       }
-function routeSpeed() { return 1 + ([1000,5000,10000,42195,100000,500000,1000000,3000000].filter(d => state.distance >= d).length + Math.min(6, Math.max(0, state.awarded || 0))) * 0.01; } function routeCoins() { return 1; }
+function baseRouteSpeed() { return 1 + ([1000,5000,10000,42195,100000,500000,1000000,3000000].filter(d => state.distance >= d).length + Math.min(6, Math.max(0, state.awarded || 0))) * 0.01; } function routeCoins() { return 1; }
+let doubleTestSpeed = false;
+function routeSpeed() { return baseRouteSpeed() * (doubleTestSpeed ? 2 : 1); }
+
       if (state.scooter === true) initBattery();
       let lastTick = Date.now(),
         lastSaved = lastTick;
@@ -1103,7 +1109,7 @@ function gain(i) { return bulkGain(i, 1); }
     function bundle(i) {
       const target = Math.max(0, Math.min((i === 0 ? 100 : 500) - state.levels[i], buyChoice.value === "Max" ? 500 : Number(buyChoice.value)));
       let count = 0, total = 0;
-      while (count < target) { const next = cost(i, state.levels[i] + count); if (buyChoice.value === "Max" && total + next > state.coins) break; total += next; count++; }
+      while (count < target) { const next = cost(i, state.levels[i] + count); if (buyChoice.value === "Max" && total + next > spendableCoins()) break; total += next; count++; }
       return {count, total};
     }
       const buttons = upgrades.map((u, i) => {
@@ -1113,8 +1119,8 @@ function gain(i) { return bulkGain(i, 1); }
         b.addEventListener("click", () => {
           advance();
       const {count, total} = bundle(i);
-      if (count > 0 && state.coins >= total) {
-        state.coins -= total;
+      if (count > 0 && spendableCoins() >= total) {
+        spendCoins(total);
         state.levels[i] += count;
 
             reward();
@@ -1283,7 +1289,7 @@ function gain(i) { return bulkGain(i, 1); }
         $("next").textContent = fixed(next[1]) + " m/s";
         $("fill").style.width = pct + "%";
         $("progress").setAttribute("aria-valuenow", Math.round(pct));
-        $("coins").textContent = fmt(state.coins);
+        $("coins").textContent = unlimitedTestCoins ? "Unlimited" : fmt(state.coins);
         $("distance").textContent =
           state.distance < 1000
             ? fmt(state.distance) + " m"
@@ -1308,7 +1314,7 @@ function gain(i) { return bulkGain(i, 1); }
           const u = upgrades[i],
       q = bundle(i), c = q.total,
             max = state.levels[i] >= (i === 0 ? 100 : 500);
-      b.disabled = max || !q.count || state.coins < c;
+      b.disabled = max || !q.count || spendableCoins() < c;
           b.innerHTML =
             '<span class="icon">' +
             (i === 0 ? shoeCardIcon() : u.icon) +
@@ -1393,7 +1399,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         const owned = state.scooter === true,
           unlocked = state.levels[0] >= 15;
         scooterButton.disabled =
-          owned || !unlocked || state.coins < scooterCost;
+          owned || !unlocked || spendableCoins() < scooterCost;
         scooterButton.style.display = scooterButton.disabled ? "none" : "";
         scooterButton.innerHTML =
           '<span class="icon">🛴</span><span class="info"><strong>Scooter</strong><small>' +
@@ -1425,9 +1431,9 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         if (
           state.levels[0] >= 15 &&
           !state.scooter &&
-          state.coins >= scooterCost
+          spendableCoins() >= scooterCost
         ) {
-          state.coins -= scooterCost;
+          spendCoins(scooterCost);
           state.scooter = true;
           initBattery();
           reward();
@@ -1473,9 +1479,9 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
           if (
             state.scooter === true &&
             state.batteryLevels[i] < 100 &&
-            state.coins >= batteryCost(i)
+            spendableCoins() >= batteryCost(i)
           ) {
-            state.coins -= batteryCost(i);
+            spendCoins(batteryCost(i));
             state.batteryLevels[i]++;
             reward();
             save();
@@ -1534,7 +1540,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
           const level = state.batteryLevels[i],
             maxed = level >= 100,
             cost = batteryCost(i);
-          b.disabled = maxed || state.coins < cost;
+          b.disabled = maxed || spendableCoins() < cost;
           const signature = level + ":" + cost + ":" + details[i];
           if (b.dataset.signature !== signature)
             b.innerHTML =
@@ -1588,13 +1594,13 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         roadArt.style.cssText = "position:absolute;z-index:2;width:160px;height:160px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
         roadArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="fuel-pump"><rect x="4" y="93" width="18" height="32" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="7" y="97" width="12" height="8" rx="1" fill="#79c7b4" stroke-width="1"/><path d="M22 101 Q28 101 28 111 L28 119" fill="none" stroke-width="2"/></g><circle cx="44" cy="132" r="12" fill="#173e3d"/><circle cx="120" cy="132" r="12" fill="#173e3d"/><circle cx="44" cy="132" r="5" fill="#dbe5d5"/><circle cx="120" cy="132" r="5" fill="#dbe5d5"/><path d="M30 114 Q30 95 48 93 H67 Q76 93 78 110 H103 L110 83 Q113 75 122 77 Q131 78 132 87 V116 Q132 124 122 126 H44 Q31 126 30 114 Z" fill="#79c7b4" stroke-width="3"/><path d="M37 109 Q40 99 53 99 H66 Q70 99 72 106 L73 120 H43 Q37 119 37 109 Z" fill="#a8e2d4" stroke-width="2"/><path d="M48 92 H72" stroke-width="6"/><path d="M111 77 L108 64 H101" fill="none" stroke-width="4"/><circle cx="129" cy="85" r="4" fill="#fff6c9" stroke-width="2"/><circle cx="65" cy="44" r="12" fill="#fff6d9" stroke-width="3"/><path d="M54 42 Q56 29 66 30 Q75 30 77 40 Z" fill="#f6a34c" stroke-width="2"/><path d="M65 58 L63 83 M65 64 L83 73 L104 67 M63 83 L81 94 L93 110 L101 110" fill="none" stroke-width="6"/></g>';
         scene.appendChild(roadArt);
-        roadButton.addEventListener("click", () => { advance(); if (state.scooter === true && state.roadScooter !== true && state.coins >= roadCost) { state.coins -= roadCost; state.roadScooter = true; state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
+        roadButton.addEventListener("click", () => { advance(); if (state.scooter === true && state.roadScooter !== true && spendableCoins() >= roadCost) { spendCoins(roadCost); state.roadScooter = true; state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
         const electricRender = render;
         render = function() {
         electricRender();
         const owned = state.roadScooter === true;
         roadButton.style.display = state.scooter === true && !owned ? "" : "none";
-        roadButton.disabled = state.coins < roadCost;
+        roadButton.disabled = spendableCoins() < roadCost;
         roadButton.innerHTML = '<span class="icon">🛵</span><span class="info"><strong>Road Scooter</strong><small>35 m/s · rides 2 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(roadCost) + '<small>StrideCoin</small></span>';
         roadPanel.style.display = owned ? "" : "none"; roadArt.style.display = owned ? "block" : "none";
           $("next").previousElementSibling.textContent = owned && state.roadFueling ? "Resumes at" : "Next benchmark";
@@ -1620,13 +1626,13 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         carArt.style.cssText = "position:absolute;z-index:2;width:200px;height:140px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
         carArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="car-pump"><rect x="2" y="64" width="20" height="48" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="6" y="69" width="12" height="9" fill="#79c7b4"/><path d="M22 72 Q29 72 28 85 L26 95" fill="none" stroke-width="2"/></g><path d="M36 96 L42 80 L65 76 L82 53 L126 52 L146 76 L175 80 Q185 82 187 93 L187 108 L36 108 Z" fill="#ba7659" stroke-width="3"/><path d="M69 76 L84 57 L105 57 L105 76 Z M110 57 L124 57 L141 76 L110 76 Z" fill="#c3dfd2" stroke-width="2"/><circle cx="96" cy="65" r="6" fill="#fff6d9" stroke-width="2"/><path d="M96 71 L99 76 M99 74 L106 72 M130 58 L126 64 L131 67 L127 72" fill="none" stroke-width="2"/><path d="M109 79 L109 103 M114 82 L122 82 M40 97 L52 97 M177 89 L185 90" fill="none" stroke-width="2"/><path d="M48 85 l9 -3 l5 4 l-3 4 l-10 1 Z M134 91 l8 -3 l7 3 l-3 5 l-10 -1 Z" fill="#8b4f3d" stroke="none"/><path d="M72 95 l9 2 M74 99 l5 1 M154 83 l7 2" stroke="#e3a883" stroke-width="2"/><circle cx="63" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="156" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="63" cy="109" r="5" fill="#c4bfa5"/><circle cx="156" cy="109" r="5" fill="#8f9d91"/><path d="M33 105 L40 105 M184 105 L192 105" stroke="#697f76" stroke-width="4"/></g>';
         scene.appendChild(carArt);
-        carButton.addEventListener("click", () => { advance(); if (state.roadScooter === true && state.car !== true && state.coins >= carCost) { state.coins -= carCost; state.car = true; state.carPhase = 0; state.carFueling = false; state.roadFueling = false; reward(); save(); } render(); });
+        carButton.addEventListener("click", () => { advance(); if (state.roadScooter === true && state.car !== true && spendableCoins() >= carCost) { spendCoins(carCost); state.car = true; state.carPhase = 0; state.carFueling = false; state.roadFueling = false; reward(); save(); } render(); });
         const roadRender = render;
         render = function() {
         roadRender();
         const owned = state.car === true;
         carButton.style.display = state.roadScooter === true && !owned ? "" : "none";
-        carButton.disabled = state.coins < carCost;
+        carButton.disabled = spendableCoins() < carCost;
         carButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>Beat-up Car</strong><small>45 m/s · drives 3 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(carCost) + '<small>StrideCoin</small></span>';
         carArt.style.display = owned ? "block" : "none";
         if (!owned) return;
@@ -1643,7 +1649,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         };
 const carOffers = [{name:"Mid-range Sedan",speed:60,drive:240,cost:1e8}, {name:"High-end Car",speed:80,drive:300,cost:3e8}, {name:"Race Car",speed:100,drive:360,cost:1e9}];
 const nextCarButton = document.createElement("button"); nextCarButton.type = "button"; nextCarButton.className = "upgrade"; carButton.after(nextCarButton);
-nextCarButton.addEventListener("click", () => { advance(); const level = Number.isInteger(state.carTier) ? state.carTier : 0, offer = carOffers[level]; if (state.car === true && offer && state.coins >= offer.cost) { state.coins -= offer.cost; state.carTier = level + 1; state.carPhase = 0; state.carFueling = false; reward(); save(); } render(); });
+nextCarButton.addEventListener("click", () => { advance(); const level = Number.isInteger(state.carTier) ? state.carTier : 0, offer = carOffers[level]; if (state.car === true && offer && spendableCoins() >= offer.cost) { spendCoins(offer.cost); state.carTier = level + 1; state.carPhase = 0; state.carFueling = false; reward(); save(); } render(); });
 const tierArt = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tierArt.setAttribute("viewBox", "0 0 200 140"); tierArt.setAttribute("aria-hidden", "true"); tierArt.style.cssText = carArt.style.cssText; scene.appendChild(tierArt);
 const pumpMarkup = carArt.querySelector(".car-pump").outerHTML;
 let drawnCarTier = 0;
@@ -1652,7 +1658,7 @@ render = function() {
   previousCarRender();
   const owned = state.car === true, level = owned ? Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0)) : 0, offer = carOffers[level];
   nextCarButton.style.display = owned && offer ? "" : "none";
-  if (offer) { nextCarButton.disabled = state.coins < offer.cost; nextCarButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s · drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>StrideCoin</small></span>'; }
+  if (offer) { nextCarButton.disabled = spendableCoins() < offer.cost; nextCarButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s · drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>StrideCoin</small></span>'; }
   if (!owned || level === 0) { tierArt.style.display = "none"; return; }
   const spec = carSpec(); carArt.style.display = "none"; tierArt.style.display = "block";
   if (drawnCarTier !== level) {
@@ -1714,7 +1720,7 @@ render = function() {
     })();
 (() => {
 const clothes = [["rain","rainJacket",10000],["snow","winterCoat",25000]];
-clothes.forEach(([id,key,cost]) => $(id+"-gear").onclick = () => { advance(); if (state[key] !== true && state.coins >= cost) { state.coins -= cost; state[key] = true; save(); render(); } });
+clothes.forEach(([id,key,cost]) => $(id+"-gear").onclick = () => { advance(); if (state[key] !== true && spendableCoins() >= cost) { spendCoins(cost); state[key] = true; save(); render(); } });
 setInterval(() => {
 const n = Date.now(), w = weatherAt(n), p = Math.round((1 - weatherFactor(n)) * 100);
 $("weather-impact").textContent = "Current: " + w + ": " + (p ? "-" + p + "% pace and StrideCoin" : "no penalty");
@@ -1722,7 +1728,7 @@ const badge = document.querySelector(".weather-badge");
 badge.textContent = (document.querySelector(".scene").dataset.time || "day").replace(/^./, c => c.toUpperCase()) + " · " + w[0].toUpperCase() + w.slice(1) + (p ? " · -" + p + "%" : "");
 badge.setAttribute("aria-label", badge.textContent + (p ? " pace penalty" : " without pace penalty"));
 clothes.forEach(([id,key,cost]) => {
-$(id+"-gear").disabled = state[key] === true || state.coins < cost;
+$(id+"-gear").disabled = state[key] === true || spendableCoins() < cost;
 $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " StrideCoin";
 });
 }, 250);
@@ -1779,7 +1785,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
     details.forEach((p, i) => {
       if (state.levels[i] >= 500) { p.textContent = "Maximum level"; return; }
       const c = cost(i), g = gain(i) * factor * mult * routeSpeed() * routeCoins();
-      const eta = c <= state.coins ? "ready" : income > 0 ? duration((c - state.coins) / income) : "waiting for movement";
+      const eta = c <= spendableCoins() ? "ready" : income > 0 ? duration((c - spendableCoins()) / income) : "waiting for movement";
       p.textContent = "Afford: " + eta + " | +" + fixed(g) + " StrideCoin/s while running | running payback: " + duration(c / g);
     });
   }
@@ -1922,7 +1928,7 @@ panel.innerHTML = '<h2>Achievements</h2><p>Each unlock adds 1% permanent speed.<
 const medals = [["&#127937;","First Kilometer",1000,"1 km"],["&#127807;","5K Explorer",5000,"5 km"],["&#128293;","10K Streak",10000,"10 km"],["&#127941;","Marathoner",42195,"42.195 km"],["&#127748;","Century Stride",100000,"100 km"],["&#128640;","Breakaway",500000,"500 km"],["&#127757;","Million Meters",1000000,"1,000 km"],["&#10052;","Snowbound",3000000,"3,000 km"]];
 const grid = panel.querySelector(".medal-grid"), detail = panel.querySelector(".medal-detail");
 const total = document.createElement("p"); grid.before(total);
-function updateTotal() { total.textContent = "Total permanent speed increase: +" + Math.round((routeSpeed() - 1) * 100) + "%"; }
+function updateTotal() { total.textContent = "Total permanent speed increase: +" + Math.round((baseRouteSpeed() - 1) * 100) + "%"; }
 updateTotal(); setInterval(updateTotal, 1000);
 medals.forEach(([icon,name,goal,requirement]) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = '<span>'+icon+'</span><b>'+name+'</b><small></small>'; b.onclick = () => { detail.textContent = name + ": Travel " + requirement + " total. " + (state.distance >= goal ? "Unlocked" : "Locked") + " · +1% speed"; }; grid.append(b); });
 grid.before(detail); grid.addEventListener("click", () => detail.scrollIntoView({block:"nearest"}));
@@ -2184,12 +2190,12 @@ render();
 (() => {
 const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car. Gains double at levels 10, 25, 50, and 100.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
 const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["Base gain: +10% speed", "Base gain: +20% driving time"], tuneCosts = [3000000, 5000000];
-tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level, before = carSpec(); if (state.car !== true || level >= 100 || state.coins < cost) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; state.coins -= cost; state.carTuning[i]++; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
+tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level, before = carSpec(); if (state.car !== true || level >= 100 || spendableCoins() < cost) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; spendCoins(cost); state.carTuning[i]++; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
 function updateGarage() {
 garage.hidden = state.car !== true;
 tuneButtons.forEach((b, i) => {
 const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level;
-b.disabled = level >= 100 || state.coins < cost;
+b.disabled = level >= 100 || spendableCoins() < cost;
 b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 100 ? 'MAX' : fmt(cost) + ' StrideCoin') + '</b>';
 });
 }
@@ -2323,6 +2329,15 @@ const btn = document.createElement("button");
 btn.type = "button"; btn.dataset.target = "settings"; btn.textContent = "Settings"; nav.appendChild(btn);
 const heading = main.querySelector('h2[data-page="more"]'); if (heading) heading.textContent = "Save & more";
 const picks = panel.querySelectorAll("input");
+panel.insertAdjacentHTML("beforeend", '<label><input type="checkbox" id="test-unlimited-coins"><span><strong>Unlimited StrideCoin (testing)</strong><br><small>Off on reload. Your balance is preserved; purchases and upgrades still save.</small></span></label>');
+const testCoinsToggle = panel.querySelector("#test-unlimited-coins");
+testCoinsToggle.addEventListener("change", () => { advance(); unlimitedTestCoins = testCoinsToggle.checked; render(); });
+panel.insertAdjacentHTML("beforeend", '<label><input type="checkbox" id="test-double-speed"><span><strong>2x movement speed (testing)</strong><br><small>Doubles distance and coin rate; timers stay unchanged. Off on reload.</small></span></label>');
+const testSpeedToggle = panel.querySelector("#test-double-speed");
+testSpeedToggle.addEventListener("change", () => { advance(); doubleTestSpeed = testSpeedToggle.checked; render(); });
+const testSpeedRender = render;
+render = function() { testSpeedRender(); if (doubleTestSpeed) $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now()) * 2); };
+
 let opts = { scenery:true, speed:true };
 try {
 const saved = JSON.parse(localStorage.getItem("idle-stride-visual-v1") || "{}") || {};
@@ -2455,11 +2470,11 @@ document.addEventListener("click", e => {
 const b = e.target.closest('button, input[type="checkbox"]');
 if (!b || b.disabled) return;
 startAudio();
-const before = state.coins, nav = !!b.closest(".game-nav"), boost = /boost|2x/i.test(b.textContent);
-setTimeout(() => effect(state.coins < before ? "buy" : boost ? "boost" : nav ? "nav" : "tap"), 0);
+const before = spendableCoins(), nav = !!b.closest(".game-nav"), boost = /boost|2x/i.test(b.textContent);
+setTimeout(() => effect(spendableCoins() < before ? "buy" : boost ? "boost" : nav ? "nav" : "tap"), 0);
 }, true);
-let lastBonus = routeSpeed();
-setInterval(() => { const bonus = routeSpeed(); if (bonus > lastBonus) effect("award"); lastBonus = bonus; }, 1000);
+let lastBonus = baseRouteSpeed();
+setInterval(() => { const bonus = baseRouteSpeed(); if (bonus > lastBonus) effect("award"); lastBonus = bonus; }, 1000);
 })();
 </script>
 <style>
