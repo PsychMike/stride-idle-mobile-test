@@ -769,7 +769,7 @@
         $ = (id) => document.getElementById(id);
       const upgrades = [
         { name: "Shoe Upgrade", icon: "👟", base: 250, growth: 1.68, gain: 0.6 },
-        { name: "Stride Length", icon: "⚡", base: 60, growth: 1.57, gain: 2 },
+        { name: "Stride Length Training", icon: "<svg width='32' height='32' viewBox='0 0 48 48' aria-hidden='true'><path d='M21 13 13 23 7 33M27 13 34 22 40 32' fill='none' stroke='#27364b' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/><path d='M21 13 13 23 7 33M27 13 34 22 40 32' fill='none' stroke='#edb78f' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/><path d='M19 6h11l2 9-6 3-2-4-3 4-6-3z' fill='#3d7bc1' stroke='#27364b' stroke-width='2'/><path d='M73 3l-4 3h8l1-3M40 32l5 3h-9l1-3' fill='#f7f8fb' stroke='#27364b' stroke-width='2' stroke-linejoin='round'/></svg>", base: 60, growth: 1.57, gain: 2 },
         {
           name: "Caffeine Intake",
           icon: "☕",
@@ -828,7 +828,9 @@ if (state.levels[0] > 100) { state.legacyShoeLevel = state.levels[0]; state.leve
           total += upgrades[0].gain * Math.pow(1.15, n) * shoeBoost(n);
         return total;
       }
-function runningPace() { return 1 + (77 * Math.min(100, state.levels[0]) + 66 * state.levels[1] + 55 * state.levels[2]) / 1500; }
+function upgradeUnits(n) { return n + Math.max(0, n - 9) + 2 * Math.max(0, n - 24) + 4 * Math.max(0, n - 49) + 8 * Math.max(0, n - 99); }
+function runningPace() { return 1 + (77 * upgradeUnits(Math.min(100, state.levels[0])) + 66 * upgradeUnits(Math.min(500, state.levels[1])) + 55 * upgradeUnits(Math.min(500, state.levels[2]))) / 80390; }
+
 
       function scooterPace() {
         return 15 * (1 + 0.0125 * state.batteryLevels[0]);
@@ -1071,7 +1073,8 @@ pace = function() {
       }
     function cost(i, level = state.levels[i]) { return Math.ceil(upgrades[i].base * Math.pow(1.14, Math.min(level, 100)) * Math.pow(1.01, Math.max(0, level - 100))); }
 
-function gain(i) { return state.levels[i] < (i === 0 ? 100 : 500) ? [77, 66, 55][i] / 1500 : 0; }
+function bulkGain(i, count) { const n = state.levels[i], end = Math.min(n + count, i === 0 ? 100 : 500); return [77, 66, 55][i] * Math.max(0, upgradeUnits(end) - upgradeUnits(n)) / 80390; }
+function gain(i) { return bulkGain(i, 1); }
 
       function reward() {
         const r = rank(pace());
@@ -1313,7 +1316,7 @@ function gain(i) { return state.levels[i] < (i === 0 ? 100 : 500) ? [77, 66, 55]
             "</strong><small>Lv " +
             state.levels[i] +
         " · Buy " + q.count + " · +" +
-          (gain(i) * q.count).toFixed(4) +
+          bulkGain(i, q.count).toFixed(6) +
             ' m/s</small></span><span class="price">' +
         (max ? "MAX" : q.count ? fmt(c) : "Next: " + fmt(cost(i))) +
             "<small>" +
@@ -2081,7 +2084,7 @@ if (next) sleeve.lastElementChild.setAttribute("stroke", next === "rain" ? "#ffd
   plane.type = "button";
   plane.className = "flyby";
   plane.hidden = true;
-  plane.innerHTML = '<span class="plane-icon">✈</span><span class="tow">2X</span>';
+  plane.innerHTML = '<svg class="plane-icon" style="transform:none;width:42px;height:24px" viewBox="0 0 64 28" aria-hidden="true"><path d="M4 15 Q6 12 12 12 H49 L54 4 H59 L57 14 L61 16 L58 19 H12 Q6 19 4 17 Z" fill="#e9f3ec" stroke="#173e3d" stroke-width="2" stroke-linejoin="round"/><path d="M25 13 L32 5 H36 L34 14 M25 18 L33 24 H37 L35 18" fill="#a8c7ba" stroke="#173e3d" stroke-width="2" stroke-linejoin="round"/><path d="M13 15h14" stroke="#173e3d" stroke-width="2" stroke-dasharray="2 2"/></svg><span class="tow">2X</span>';
   plane.setAttribute("aria-label", "Double speed for 5 minutes");
   scene.append(plane);
   const boostClock = document.createElement("div");
