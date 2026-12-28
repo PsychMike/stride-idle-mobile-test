@@ -428,6 +428,7 @@
         font-size: 12px;
         font-weight: 700;
         line-height: 1.4;
+    color: #173e3d;
       }
       .notice.show {
         display: block;
@@ -826,16 +827,8 @@
           total += upgrades[0].gain * Math.pow(1.15, n) * shoeBoost(n);
         return total;
       }
-      function runningPace() {
-        return upgrades.reduce(
-          (sum, u, i) =>
-            sum +
-            (i === 0
-              ? shoeTotal(state.levels[0])
-              : (u.gain * (Math.pow(1.15, state.levels[i]) - 1)) / 0.15),
-          1,
-        );
-      }
+    function runningPace() { return 1 + state.levels.reduce((sum, n) => sum + Math.min(500, n), 0) * 11 / 1500; }
+
       function scooterPace() {
         return 15 * (1 + 0.0125 * state.batteryLevels[0]);
       }
@@ -870,6 +863,8 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
         return i;
       }
       function fmt(n) {
+      try { if (localStorage.getItem("idle-stride-scientific") === "1" && Math.abs(n) >= 1000) return n.toExponential(3); } catch (e) {}
+      if (Math.abs(n) < 1e9) return Math.floor(n).toLocaleString();
         if (n >= 1e18) return n.toExponential(2);
         if (n < 1000) return Math.floor(n).toLocaleString();
         const a = ["K", "M", "B", "T", "Qa"];
@@ -963,13 +958,13 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
         }
         return meters;
       }
-function routeSpeed() { return state.route === "trail" && state.distance >= 500 ? 0.85 : 1; } function routeCoins() { return state.route === "trail" && state.distance >= 500 ? 1.5 : 1; }
+function routeSpeed() { return 1 + [1000,5000,10000,42195,100000,500000,1000000,3000000].filter(d => state.distance >= d).length * 0.01; } function routeCoins() { return 1; }
       if (state.scooter === true) initBattery();
       let lastTick = Date.now(),
         lastSaved = lastTick;
       const away = Math.min(LIMIT, Math.max(0, (lastTick - state.last) / 1000));
 const strideRawRun = runningPace, strideRawGain = gain;
-function strideRunCurve(raw) { return 1 + 5 * (1 - Math.exp(-Math.max(0, raw - 1) / 20)); }
+function strideRunCurve(raw) { return raw; }
 runningPace = () => strideRunCurve(strideRawRun());
 gain = i => Math.max(0, strideRunCurve(strideRawRun() + strideRawGain(i)) - runningPace());
 function enduranceCap() {
@@ -1034,10 +1029,22 @@ pace = function() {
         message(
           "Saving is unavailable in this browser. Your progress may not persist.",
         );
-    function weatherAt(ms) { return ["clear", "cloudy", "rain", "clear", "snow", "cloudy"][Math.floor(ms / 90000) % 6]; }
+    function weatherAt(ms) { return ["clear", "cloudy", "rain", "clear", state.distance >= 3000000 ? "snow" : "cloudy", "cloudy"][Math.floor(ms / 90000) % 6]; }
     function weatherFactor(ms) { const weather = weatherAt(ms); return weather === "rain" ? (state.rainJacket === true ? 0.95 : 0.75) : weather === "snow" ? (state.winterCoat === true ? 0.9 : 0.6) : 1; }
     function weatherTravel(seconds, start) { let end = start + seconds * 1000, meters = 0; while (start < end) { const next = Math.min(end, (Math.floor(start / 90000) + 1) * 90000); if (next <= start) break; meters += travel((next - start) / 1000) * weatherFactor(start); start = next; } return meters; }
-    function boostTravel(seconds, start) { const boosted = state.permanentBoost === true ? seconds : Math.max(0, Math.min(seconds, ((Number(state.boostUntil) || 0) - start) / 1000)); return 2 * weatherTravel(boosted, start) + weatherTravel(seconds - boosted, start + boosted * 1000); }
+    function boostMultiplier(now) { return (state.permanentBoost === true ? 2 : 1) * (Number(state.boostUntil) > now ? 2 : 1) * (Number(state.planeUntil) > now ? 2 : 1); }
+    function boostTravel(seconds, start) {
+      const end = start + seconds * 1000, ad = Number(state.boostUntil) || 0, plane = Number(state.planeUntil) || 0;
+      let t = start, meters = 0;
+      while (t < end) {
+        const next = Math.min(end, ad > t ? ad : end, plane > t ? plane : end);
+        if (next <= t) break;
+        meters += weatherTravel((next - t) / 1000, t) * boostMultiplier(t);
+        t = next;
+      }
+      return meters;
+    }
+
           function advance() {
         const now = Date.now(),
           seconds = Math.min(LIMIT, Math.max(0, (now - lastTick) / 1000)),
@@ -1061,18 +1068,10 @@ pace = function() {
           }
         }
       }
-      function cost(i) {
-        return Math.ceil(
-          upgrades[i].base * Math.pow(upgrades[i].growth, state.levels[i]),
-        );
-      }
-      function gain(i) {
-        return (
-          upgrades[i].gain *
-          Math.pow(1.15, state.levels[i]) *
-          (i === 0 ? shoeBoost(state.levels[i]) : 1)
-        );
-      }
+    function cost(i, level = state.levels[i]) { return Math.ceil(upgrades[i].base * Math.pow(1.02, level)); }
+
+    function gain(i) { return state.levels[i] < 500 ? 11 / 1500 : 0; }
+
       function reward() {
         const r = rank(pace());
         let bonus = 0;
@@ -1091,16 +1090,28 @@ pace = function() {
         }
         state.awarded = Math.max(state.awarded, r);
       }
+    const buyChoice = document.createElement("select");
+    buyChoice.setAttribute("aria-label", "Buy amount");
+    buyChoice.innerHTML = [1,5,10,25,50,100].map(n => '<option value="' + n + '">' + n + 'x</option>').join("") + '<option value="Max">Max</option>';
+    const buyLabel = document.createElement("label"); buyLabel.textContent = "Buy "; buyLabel.append(buyChoice); $("shop").append(buyLabel);
+    buyChoice.addEventListener("change", () => render());
+    function bundle(i) {
+      const target = Math.max(0, Math.min(500 - state.levels[i], buyChoice.value === "Max" ? 500 : Number(buyChoice.value)));
+      let count = 0, total = 0;
+      while (count < target) { const next = cost(i, state.levels[i] + count); if (buyChoice.value === "Max" && total + next > state.coins) break; total += next; count++; }
+      return {count, total};
+    }
       const buttons = upgrades.map((u, i) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "upgrade";
         b.addEventListener("click", () => {
           advance();
-          const c = cost(i);
-          if (state.levels[i] < 500 && state.coins >= c) {
-            state.coins -= c;
-            state.levels[i]++;
+      const {count, total} = bundle(i);
+      if (count > 0 && state.coins >= total) {
+        state.coins -= total;
+        state.levels[i] += count;
+
             reward();
             save();
           }
@@ -1142,8 +1153,8 @@ pace = function() {
             ]
         );
       }
-      function renderShoes() {
-        const l = state.levels[0],
+      function renderShoes(level = state.levels[0]) {
+      const l = level,
           t = Math.floor(l / 10),
           k = Math.min(t, 9),
           colors = [
@@ -1239,7 +1250,7 @@ pace = function() {
               (l >= 500
                 ? "Max level"
                 : "Next: " + shoeName(t + 1) + " at Lv " + (t + 1) * 10) +
-              " · Shoe gains grow 1.5x every 10 levels.";
+      " · Shoe speed increases with each level.";
       }
       function render() {
         renderShoes();
@@ -1288,9 +1299,9 @@ pace = function() {
           "linear-gradient(" + colors[Math.min(r, 7)] + ",#d8eee0 72%)";
         buttons.forEach((b, i) => {
           const u = upgrades[i],
-            c = cost(i),
+      q = bundle(i), c = q.total,
             max = state.levels[i] >= 500;
-          b.disabled = max || state.coins < c;
+      b.disabled = max || !q.count || state.coins < c;
           b.innerHTML =
             '<span class="icon">' +
             (i === 0 ? shoeCardIcon() : u.icon) +
@@ -1299,7 +1310,7 @@ pace = function() {
             "</strong><small>Lv " +
             state.levels[i] +
             " · +" +
-            fixed(gain(i)) +
+          (gain(i) * q.count).toFixed(4) +
             ' m/s</small></span><span class="price">' +
             (max ? "MAX" : fmt(c)) +
             "<small>" +
@@ -1308,6 +1319,7 @@ pace = function() {
         });
       }
       function shoeCardIcon() {
+      renderShoes(state.levels[0] + bundle(0).count);
         const scene = document.querySelector(".scene"),
           svg = scene.querySelector(".shoe-preview").cloneNode(true);
         svg.removeAttribute("style");
@@ -1320,14 +1332,14 @@ pace = function() {
           "--shoe-detail",
           scene.style.getPropertyValue("--shoe-detail"),
         );
-        return svg.outerHTML;
+        renderShoes(); return svg.outerHTML;
       }
       function cardTitle(i, name) {
         return (
           (i === 0 && state.levels[0] === 0 ? "Buy Shoes" : name) +
           (i === 0
-            ? '<small style="font-weight:400">Current: ' +
-              $("shoe-label").textContent +
+            ? '<small style="font-weight:400">Upgrade: ' +
+          shoeName(Math.floor((state.levels[0] + bundle(0).count) / 10)) +
               "</small>"
             : "")
         );
@@ -1546,7 +1558,7 @@ pace = function() {
         lastFrame = now;
         if (!document.hidden && !reducedMotion.matches) {
       const now = Date.now();
-      const visualSpeed = pace() * weatherFactor(now) * routeSpeed() * (state.permanentBoost === true || Number(state.boostUntil) > now ? 2 : 1);
+    const visualSpeed = pace() * weatherFactor(now) * routeSpeed() * boostMultiplier(now);
       const rate = visualSpeed <= 0 ? 0 : Math.min(500, 60 * (1 + 0.45 * Math.log2(Math.max(1, visualSpeed))));
 
           roadX = (roadX + rate * dt) % 85;
@@ -1616,7 +1628,7 @@ pace = function() {
         scene.setAttribute("aria-label", state.carFueling ? "Beat-up car stopped for fuel" : "A stick figure driving a beat-up car");
         $("pace").textContent = state.carFueling ? "Fueling" : "Driving";
         $("next").previousElementSibling.textContent = state.carFueling ? "Resumes at" : "Next benchmark";
-        if (state.carFueling) $("next").textContent = fixed(carSpec().speed * ((state.permanentBoost === true || Number(state.boostUntil) > Date.now()) ? 2 : 1)) + " m/s";
+        if (state.carFueling) $("next").textContent = fixed(carSpec().speed * boostMultiplier(Date.now())) + " m/s";
         $("progress").style.display = state.carFueling ? "none" : "";
     const currentCar = carSpec(), phase = state.carPhase || 0, pct = state.carFueling ? (phase - currentCar.drive) / currentCar.fuel * 100 : (currentCar.drive - phase) / currentCar.drive * 100, remaining = Math.ceil(state.carFueling ? currentCar.drive + currentCar.fuel - phase : currentCar.drive - phase);
 
@@ -1644,7 +1656,7 @@ render = function() {
     }
     const pump = tierArt.querySelector(".car-pump"); pump.setAttribute("stroke", "#173e3d"); pump.setAttribute("stroke-linecap", "round"); pump.style.display = state.carFueling ? "" : "none";
     scene.setAttribute("aria-label", state.carFueling ? spec.name + " stopped for fuel" : "A stick figure driving a " + spec.name);
-    if (state.carFueling) $("next").textContent = fixed(spec.speed * ((state.permanentBoost === true || Number(state.boostUntil) > Date.now()) ? 2 : 1)) + " m/s";
+  if (state.carFueling) $("next").textContent = fixed(spec.speed * boostMultiplier(Date.now())) + " m/s";
     const phase = state.carPhase || 0, pct = state.carFueling ? (phase - spec.drive) / spec.fuel * 100 : (spec.drive - phase) / spec.drive * 100, remaining = Math.ceil(state.carFueling ? spec.drive + spec.fuel - phase : spec.drive - phase);
     roadPanel.innerHTML = '<strong>' + spec.name + ' fuel</strong><p style="margin:6px 0">' + (state.carFueling ? 'Stopped for fuel · ' + remaining + 's remaining' : Math.ceil(pct) + '% fuel · ' + remaining + 's until fueling') + '</p><div role="progressbar" aria-label="Fuel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" style="height:10px;background:#dbe5d5;border-radius:8px;overflow:hidden"><div style="height:100%;background:#7da88d;width:' + pct + '%"></div></div>';
 
@@ -1652,15 +1664,15 @@ render = function() {
               // Android bridge: reward only after earned callback; purchases must be verified and acknowledged by Play Billing.
               const boostBridge = window.StrideMonetization, boostAd = $("boost-ad"), boostBuy = $("boost-buy"), boostRestore = $("boost-restore"), boostMessage = $("boost-message");
               let boostBusy = false, boostPrice = "";
-              const boostActive = () => state.permanentBoost === true || Number(state.boostUntil) > Date.now();
+        const boostActive = () => boostMultiplier(Date.now()) > 1;
               const boostRenderBase = render;
-              render = function () { boostRenderBase(); const on = boostActive(); $("boost-status").textContent = state.permanentBoost === true ? "Forever" : on ? Math.ceil((state.boostUntil - Date.now()) / 60000) + " min left" : "Not active"; if (on) { $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * 2); if (!state.roadScooter && !(state.scooter && !state.charging)) $("pace").textContent = paceLabel(pace() * weatherFactor(Date.now()) * 2); if (state.roadScooter && state.roadFueling) $("next").textContent = fixed(60) + " m/s"; } boostAd.hidden = state.permanentBoost === true; boostBuy.hidden = state.permanentBoost === true; boostAd.disabled = boostBusy || on || typeof boostBridge?.showRewardedAd !== "function"; boostBuy.disabled = boostBusy || !boostPrice || typeof boostBridge?.purchasePermanentBoost !== "function"; boostRestore.disabled = boostBusy || typeof boostBridge?.restorePermanentBoost !== "function"; boostBuy.textContent = boostPrice ? "Unlock forever · " + boostPrice : "Unlock forever · $5"; };
-              function applyBoostPurchase(result) { if (!result || result.verified !== true || typeof result.owned !== "boolean") return false; advance(); state.permanentBoost = result.owned; if (result.owned) state.boostUntil = 0; save(); return true; }
+              render = function () { boostRenderBase(); const on = boostActive(); $("boost-status").textContent = on ? boostMultiplier(Date.now()) + "x active" : "Not active"; if (on) { $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now())); if (!state.roadScooter && !(state.scooter && !state.charging)) $("pace").textContent = paceLabel(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now())); if (state.roadScooter && state.roadFueling) $("next").textContent = fixed(60) + " m/s"; } boostAd.hidden = false; boostBuy.hidden = state.permanentBoost === true; boostAd.disabled = boostBusy || Number(state.boostUntil) > Date.now() || typeof boostBridge?.showRewardedAd !== "function"; boostBuy.disabled = boostBusy || !boostPrice || typeof boostBridge?.purchasePermanentBoost !== "function"; boostRestore.disabled = boostBusy || typeof boostBridge?.restorePermanentBoost !== "function"; boostBuy.textContent = boostPrice ? "Unlock forever · " + boostPrice : "Unlock forever · $5"; };
+              function applyBoostPurchase(result) { if (!result || result.verified !== true || typeof result.owned !== "boolean") return false; advance(); state.permanentBoost = result.owned;  save(); return true; }
               async function restoreBoost() { if (typeof boostBridge?.restorePermanentBoost !== "function") return "Purchase restore unavailable."; try { const result = await boostBridge.restorePermanentBoost(); return applyBoostPurchase(result) ? (result.owned ? "Purchase restored." : "No purchase found.") : "Could not verify purchase."; } catch (e) { return "Could not restore purchase."; } }
               if (!boostBridge) boostMessage.textContent = "Android rewarded ads and Play Billing are not set up yet.";
               if (typeof boostBridge?.getProductDetails === "function") Promise.resolve().then(() => boostBridge.getProductDetails()).then(details => { if (details && typeof details.formattedPrice === "string") boostPrice = details.formattedPrice; render(); }).catch(() => {});
               if (boostBridge) restoreBoost().then(() => render());
-              boostAd.addEventListener("click", async () => { if (boostBusy || boostActive() || typeof boostBridge?.showRewardedAd !== "function") return; boostBusy = true; boostMessage.textContent = ""; render(); try { const result = await boostBridge.showRewardedAd(); if (result && result.rewarded === true) { advance(); state.boostUntil = Date.now() + 1800000; save(); boostMessage.textContent = "Double speed is active for 30 minutes."; } else boostMessage.textContent = "Ad not completed; no boost granted."; } catch (e) { boostMessage.textContent = "Ad unavailable. Try again later."; } finally { boostBusy = false; render(); } });
+              boostAd.addEventListener("click", async () => { if (boostBusy || Number(state.boostUntil) > Date.now() || typeof boostBridge?.showRewardedAd !== "function") return; boostBusy = true; boostMessage.textContent = ""; render(); try { const result = await boostBridge.showRewardedAd(); if (result && result.rewarded === true) { advance(); state.boostUntil = Date.now() + 1800000; save(); boostMessage.textContent = "Double speed is active for 30 minutes."; } else boostMessage.textContent = "Ad not completed; no boost granted."; } catch (e) { boostMessage.textContent = "Ad unavailable. Try again later."; } finally { boostBusy = false; render(); } });
               boostBuy.addEventListener("click", async () => { if (boostBusy || !boostPrice || typeof boostBridge?.purchasePermanentBoost !== "function") return; boostBusy = true; boostMessage.textContent = ""; render(); try { const result = await boostBridge.purchasePermanentBoost(); boostMessage.textContent = result?.owned === true && applyBoostPurchase(result) ? "Double speed unlocked." : "Purchase not verified or not completed."; } catch (e) { boostMessage.textContent = "Purchase unavailable. Try again later."; } finally { boostBusy = false; render(); } });
               boostRestore.addEventListener("click", async () => { if (boostBusy) return; boostBusy = true; render(); boostMessage.textContent = await restoreBoost(); boostBusy = false; render(); });
               $("reset").addEventListener("click", () => { if (boostBridge) setTimeout(() => restoreBoost().then(() => render()), 0); });
@@ -1681,7 +1693,10 @@ render = function() {
       const times = ["dawn", "day", "dusk", "night"], conditions = ["clear", "cloudy", "rain", "clear", "snow", "cloudy"];
       const display = (word) => word[0].toUpperCase() + word.slice(1);
       function updateAtmosphere() {
-        const now = Date.now(), time = times[Math.floor(now / 60000) % times.length], weather = conditions[Math.floor(now / 90000) % conditions.length];
+      const now = Date.now();
+      let hour;
+      try { const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Phoenix"; hour = Number(new Intl.DateTimeFormat("en-US", {timeZone: zone, hour: "2-digit", hourCycle: "h23"}).format(now)); } catch (_) { hour = new Date(now - 7 * 3600000).getUTCHours(); }
+      const time = hour < 6 || hour >= 20 ? "night" : hour < 8 ? "dawn" : hour < 18 ? "day" : "dusk", weather = weatherAt(now);
         if (landscape.dataset.time === time && landscape.dataset.weather === weather) return;
         landscape.dataset.time = time; landscape.dataset.weather = weather;
         badge.textContent = display(time) + " · " + display(weather);
@@ -1697,7 +1712,7 @@ setInterval(() => {
 const n = Date.now(), w = weatherAt(n), p = Math.round((1 - weatherFactor(n)) * 100);
 $("weather-impact").textContent = "Current: " + w + ": " + (p ? "-" + p + "% pace and StrideCoin" : "no penalty");
 const badge = document.querySelector(".weather-badge");
-badge.textContent = ["Dawn","Day","Dusk","Night"][Math.floor(n / 60000) % 4] + " - " + w[0].toUpperCase() + w.slice(1) + (p ? " -" + p + "%" : "");
+badge.textContent = (document.querySelector(".scene").dataset.time || "day").replace(/^./, c => c.toUpperCase()) + " · " + w[0].toUpperCase() + w.slice(1) + (p ? " · -" + p + "%" : "");
 badge.setAttribute("aria-label", badge.textContent + (p ? " pace penalty" : " without pace penalty"));
 clothes.forEach(([id,key,cost]) => {
 $(id+"-gear").disabled = state[key] === true || state.coins < cost;
@@ -1709,7 +1724,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
 <style>
 .hint, .stat-sub, .section-head p, .info small, .foot { font-size: 14px; line-height: 1.45; }
 .insight { color: #34564f; font-size: 14px; line-height: 1.45; margin: 6px 0 12px; }
-.upgrade-insight { padding: 3px 12px 8px; margin: 0; }
+.upgrade-insight { display:none; }
 .save-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .save-tools button { padding: 10px 14px; border: 1px solid #85c7ab; border-radius: 10px; background: #fffdf7; color: #173e3d; cursor: pointer; }
 .recap { background: #dce9df; border-radius: 12px; padding: 12px; margin: 12px 0; }
@@ -1742,7 +1757,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
   }
   billing.textContent = "Estimates use current weather and boost. Vehicle phases and weather can change income.";
   function updateInsights() {
-    const now = Date.now(), factor = weatherFactor(now), mult = state.permanentBoost === true || Number(state.boostUntil) > now ? 2 : 1;
+    const now = Date.now(), factor = weatherFactor(now), mult = boostMultiplier(now);
     const income = pace() * factor * mult * routeSpeed() * routeCoins();
     rate.textContent = "Current income: " + fixed(income) + " StrideCoin/s. Estimates assume this rate stays constant.";
     let bonus = 0;
@@ -1856,7 +1871,6 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
   }
   park.onclick = () => { advance(); state.route = "park"; save(); updateFun(); };
   trail.onclick = () => { advance(); if (state.distance >= 500) { state.route = "trail"; save(); updateFun(); } };
-  updateFun(); setInterval(updateFun, 250);
 })();
 </script>
 <style>
@@ -1866,6 +1880,23 @@ main > [data-page][hidden] { display: none !important; }
 .game-nav button { min-width: 0; min-height: 50px; border: 0; border-radius: 10px; background: transparent; color: #34564f; font: 700 13px system-ui, sans-serif; cursor: pointer; }
 .game-nav button[aria-current="page"] { background: #b6dfc4; color: #173e3d; }
 .game-nav button:focus-visible { outline: 3px solid #32775d; outline-offset: -3px; }
+.medal-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.medal-grid button { display:grid; place-items:center; gap:3px; min-height:104px; padding:10px; border:1px solid #b8c9bf; border-radius:14px; background:#f0f3ed; color:#34564f; cursor:pointer; }
+.medal-grid span { font-size:28px; line-height:1.2; } .medal-grid small { font-size:11px; }
+.medal-grid button:not(.earned) span { filter:grayscale(1); opacity:.65; } .medal-grid button.earned { background:#d8ecd6; border-color:#71a97c; color:#173e2c; }
+.medal-detail { padding:10px; border-radius:10px; background:#e0eadf; line-height:1.4; }
+body.dark-mode .medal-grid button { background:#29423d; color:#e5f2e8; border-color:#587b6e; }
+body.dark-mode .medal-grid button.earned { background:#315d45; border-color:#90c69b; }
+body.dark-mode .medal-detail { background:#344d49; color:#eef7ef; }
+.game-nav button[data-target="routes"] { font-size:clamp(9px,3vw,13px); letter-spacing:-.3px; }
+body .game-nav { grid-template-columns:1fr 1fr 1.35fr 1fr 1fr; }
+body .game-nav button[data-target="routes"] { font-size:clamp(10px,3.4vw,13px); }
+body.dark-mode .fun-card, body.dark-mode .insight { background:#263d32; color:#eef7ef; border-color:#587b6e; }
+body.dark-mode .fun-card h2, body.dark-mode .fun-card p, body.dark-mode .insight h2, body.dark-mode .insight p { color:#eef7ef; }
+body.dark-mode #shoe-info, body.dark-mode #shop .info, body.dark-mode #shop .info * { color:#173e3d; }
+body.dark-mode .insight, body.dark-mode .insight * { color:#eef7ef; }
+
+
 </style>
 <script>
 (() => {
@@ -1878,6 +1909,16 @@ const tools = document.querySelector(".save-tools");
 const moreTitle = document.createElement("h2"); moreTitle.textContent = "Save & settings"; moreTitle.dataset.page = "more"; tools.before(moreTitle);
 const nav = document.createElement("nav"); nav.className = "game-nav"; nav.setAttribute("aria-label", "Game sections");
 nav.innerHTML = ["Run", "Shop", "Routes", "More"].map(s => '<button type="button" data-target="' + s.toLowerCase() + '">' + s + '</button>').join("");
+nav.querySelector('[data-target="routes"]').textContent = "Achievements";
+const panel = document.querySelector(".fun-card");
+panel.innerHTML = '<h2>Achievements</h2><p>Each unlock adds 1% permanent speed.</p><div class="medal-grid"></div><p class="medal-detail" aria-live="polite">Select an achievement to see its requirement.</p>';
+const medals = [["&#127937;","First Kilometer",1000,"1 km"],["&#127807;","5K Explorer",5000,"5 km"],["&#128293;","10K Streak",10000,"10 km"],["&#127941;","Marathoner",42195,"42.195 km"],["&#127748;","Century Stride",100000,"100 km"],["&#128640;","Breakaway",500000,"500 km"],["&#127757;","Million Meters",1000000,"1,000 km"],["&#10052;","Snowbound",3000000,"3,000 km"]];
+const grid = panel.querySelector(".medal-grid"), detail = panel.querySelector(".medal-detail");
+medals.forEach(([icon,name,goal,requirement]) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = '<span>'+icon+'</span><b>'+name+'</b><small></small>'; b.onclick = () => { detail.textContent = name + ": Travel " + requirement + " total. " + (state.distance >= goal ? "Unlocked" : "Locked") + " · +1% speed"; }; grid.append(b); });
+grid.before(detail); grid.addEventListener("click", () => detail.scrollIntoView({block:"nearest"}));
+function updateMedals() { [...grid.children].forEach((b,i) => { const ok = state.distance >= medals[i][2]; b.classList.toggle("earned",ok); b.querySelector("small").textContent = ok ? "Unlocked" : "Locked"; }); }
+updateMedals(); setInterval(updateMedals,1000);
+
 nav.querySelector('[data-target="run"]').textContent = "Move";
 document.body.append(nav);
 function show(page) {
@@ -1935,11 +1976,22 @@ document.getElementById("rain-gear").closest("section").classList.add("weather-g
 .flyby { position:absolute; top:43px; left:100%; z-index:6; border:0; border-radius:8px; padding:5px 8px; background:#fff6d9; color:#173e3d; box-shadow:0 2px 7px #173e3d44; font-weight:900; white-space:nowrap; cursor:pointer; }
 .flyby:not([hidden]) { animation:fly-across 20s linear forwards; }
 @keyframes fly-across { from { left:100%; } to { left:-170px; } }
+.flyby { background:transparent; box-shadow:none; padding:3px; }
+.flyby:not([hidden]) { display:flex; align-items:center; }
+.plane-icon { display:block; font-size:27px; transform:rotate(-135deg); }
+.tow { position:relative; margin-left:14px; padding:4px 9px; background:#fff6d9; border:1px solid #173e3d; border-radius:3px; }
+.tow:before { content:""; position:absolute; right:100%; top:50%; width:14px; border-top:1px solid #173e3d; }
+.bird-pass, .car-pass { position:absolute; left:100%; z-index:5; pointer-events:none; font-size:22px; animation:scene-pass 70s linear infinite; }
+.bird-pass { top:25%; display:none; } .scene[data-weather="clear"] .bird-pass { display:block; }
+.car-pass { bottom:10%; animation-duration:90s; animation-delay:20s; }
+@keyframes scene-pass { 0% { left:100%; opacity:1; } 16% { left:-100px; opacity:1; } 17%,100% { left:-100px; opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .bird-pass, .car-pass { display:none !important; } }
 @media (prefers-reduced-motion:reduce) { .soft-precip { animation:none; } .flyby:not([hidden]) { animation-duration:30s; } .runner.kit-changing .stride-arm { animation:none!important; } }
 </style>
 <script>
 (() => {
 const scene = document.querySelector(".scene"), runner = document.querySelector(".runner"), body = runner.querySelector(".stride-body");
+scene.insertAdjacentHTML("beforeend", '<span class="bird-pass" aria-hidden="true">🕊 🕊</span><span class="car-pass" aria-hidden="true">🚗</span>');
 ["rain","snow"].forEach(type => { const layer = document.createElement("div"); layer.className = "soft-precip soft-" + type; scene.append(layer); });
   const kit = document.createElementNS("http://www.w3.org/2000/svg", "path");
   kit.setAttribute("class", "weather-kit");
@@ -1989,23 +2041,27 @@ if (next) sleeve.lastElementChild.setAttribute("stroke", next === "rain" ? "#ffd
   plane.type = "button";
   plane.className = "flyby";
   plane.hidden = true;
-  plane.textContent = "✈  2X";
-  plane.setAttribute("aria-label", "Double speed for five minutes");
+  plane.innerHTML = '<span class="plane-icon">✈</span><span class="tow">2X</span>';
+  plane.setAttribute("aria-label", "Double speed for 5 minutes");
   scene.append(plane);
+  const boostClock = document.createElement("div");
+  boostClock.style.cssText = "position:absolute;top:42px;right:8px;z-index:20;padding:6px 10px;border-radius:12px;background:#173e3d;color:white;font-weight:700;font-size:13px";
+  scene.append(boostClock);
+  function updateClock() { const now = Date.now(), parts = []; for (const [label, until] of [["Plane 2X", state.planeUntil], ["Ad 2X", state.boostUntil]]) { const seconds = Math.max(0, Math.ceil((Number(until) - now) / 1000)); if (seconds > 0) parts.push(label + " " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")); } boostClock.hidden = !parts.length; boostClock.textContent = parts.join(" | "); }
+  updateClock(); setInterval(updateClock, 1000);
   function schedule() { setTimeout(show, 180000 + Math.random() * 180000); }
   function show() {
-    if (state.permanentBoost) { schedule(); return; }
     if (document.hidden || !scene.getClientRects().length) { setTimeout(show, 30000); return; }
     plane.hidden = false;
     setTimeout(() => { if (!plane.hidden) { plane.hidden = true; schedule(); } }, 30000);
   }
   plane.addEventListener("click", () => {
     advance();
-    state.boostUntil = Math.max(Date.now(), Number(state.boostUntil) || 0) + 300000;
+    state.planeUntil = Math.max(Date.now(), Number(state.planeUntil) || 0) + 300000;
     plane.hidden = true;
     save();
     render();
-    message("2X speed for five minutes!");
+    message("2X speed for 5 minutes!");
     schedule();
   });
   schedule();
@@ -2212,11 +2268,23 @@ opts.scenery = picks[0].checked; opts.speed = picks[1].checked; applyVisuals();
 try { localStorage.setItem("idle-stride-visual-v1", JSON.stringify(opts)); } catch (e) {}
 }));
 applyVisuals();
+panel.insertAdjacentHTML("beforeend", '<label><input type="checkbox" id="darkMode"><span><strong>Dark Mode</strong></span></label><label><input type="checkbox" id="scientific"><span><strong>Scientific notation</strong></span></label>');
+const darkMode = panel.querySelector("#darkMode"), scientific = panel.querySelector("#scientific");
+try { darkMode.checked = localStorage.getItem("idle-stride-dark") === "1"; scientific.checked = localStorage.getItem("idle-stride-scientific") === "1"; } catch (e) {}
+function applyExtra() { document.body.classList.toggle("dark-mode", darkMode.checked); }
+darkMode.onchange = () => { applyExtra(); try { localStorage.setItem("idle-stride-dark", +darkMode.checked); } catch(e) {} }; applyExtra();
+scientific.onchange = () => { try { localStorage.setItem("idle-stride-scientific", +scientific.checked); } catch(e) {} render(); };
 setInterval(() => { if (!document.hidden && pace() >= .1 && ++ticks >= 90) { ticks = 0; view = (view + 1) % views.length; applyVisuals(); } }, 1000);
 })();
 </script>
 <style>
 @keyframes buildings-pass { to { transform:translateX(-100%); } }
+body.dark-mode { --ink:#eaf4ef; --muted:#bdd0c8; --cream:#192929; background:#0d1b1c; color-scheme:dark; }
+body.dark-mode :is(.pace-card,.stat,.upgrade,.visual-settings,.visual-settings label,.game-nav) { background:#263c3b; color:var(--ink); border-color:#49625b; }
+body.dark-mode :is(.stat-sub,.header-tag,.next span:last-child) { color:var(--muted); }
+body.dark-mode .game-nav button { color:#d8ebe4; } body.dark-mode .game-nav button[aria-current] { color:#173e3d; }
+body.dark-mode .visual-settings label { background:#344d49; }
+
 .scenery-town,.scenery-city { animation:buildings-pass 15s linear infinite; animation-play-state:var(--road-play,running); }
 .scenery.scenery-copy { left:100%; }
 .scene[data-fx="off"] .scenery-town,.scene[data-fx="off"] .scenery-city { animation-play-state:paused; }
