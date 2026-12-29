@@ -746,10 +746,10 @@
         </div>
       </section>
         <section id="boost-card" aria-label="Speed boost" style="margin:16px 0;padding:16px;border-radius:16px;background:#dce9df;color:#214742"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><strong>2× Speed Boost</strong><span id="boost-status" style="font-size:12px;font-weight:700">Not active</span></div><p style="font-size:13px;line-height:1.4;margin:8px 0 12px">Watch a rewarded ad for 30 minutes at double speed. Or unlock double speed forever with no ads.</p><div style="display:grid;gap:8px"><button id="boost-ad" type="button" style="padding:11px;border:0;border-radius:10px;background:#214742;color:white;font-weight:700">Watch ad · 30 min</button><button id="boost-buy" type="button" style="padding:11px;border:1px solid #214742;border-radius:10px;background:white;color:#214742;font-weight:700">Unlock forever · $5</button><button id="boost-restore" type="button" style="padding:9px;border:0;background:transparent;color:#214742;text-decoration:underline">Restore purchase</button></div><p id="boost-message" role="status" style="font-size:12px;line-height:1.4;margin:8px 0 0"></p></section>
-<section aria-label="Weather clothing shop"><div class="section-head"><h2>Weather clothing</h2><p>Protection applies automatically, even while away</p></div><p class="hint" id="weather-impact"></p><div class="shop"><button type="button" class="upgrade" id="rain-gear" style="justify-content:space-between"><span><strong>Rain jacket</strong><br><small>Rain penalty: 25% to 5%</small></span><span id="rain-price">10K StrideCoin</span></button><button type="button" class="upgrade" id="snow-gear" style="justify-content:space-between"><span><strong>Winter coat</strong><br><small>Snow penalty: 40% to 10%</small></span><span id="snow-price">25K StrideCoin</span></button></div></section>
+<section aria-label="Weather clothing shop"><div class="section-head"><h2>Weather clothing</h2><p>Protection applies on foot, even while away</p></div><p class="hint" id="weather-impact"></p><div class="shop"><button type="button" class="upgrade" id="rain-gear" style="justify-content:space-between"><span><strong>Rain jacket</strong><br><small>Rain penalty: 25% to 5%</small></span><span id="rain-price">10K StrideCoin</span></button><button type="button" class="upgrade" id="snow-gear" style="justify-content:space-between"><span><strong>Winter coat</strong><br><small>Snow penalty: 40% to 10%</small></span><span id="snow-price">25K StrideCoin</span></button></div></section>
       <div class="section-head">
         <h2>Speed shop</h2>
-        <p>Invest in your stride</p>
+        <p id="foot-speed">Invest in your stride</p>
       </div>
       <p class="hint" id="shoe-info" style="margin: 0 0 10px">
         New shoes every 10 levels.
@@ -846,7 +846,7 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
           if (state.roadScooter === true) return state.roadFueling ? 0 : 35;
                   return state.scooter === true && !state.charging
           ? scooterPace()
-          : runningPace();
+          : runningPace() * (state.scooter === true && state.charging ? 0.5 : 1);
       }
       function tier(i) {
         return tiers[i] || ["Beyond " + (i - 7), 160 * Math.pow(2, i - 7)];
@@ -982,7 +982,7 @@ function enduranceCap() {
 }
 function recoverEndurance(seconds) { const cap = enduranceCap(); let energy = Number(state.endurance); if (!Number.isFinite(energy) || energy < 0) energy = cap; state.endurance = Math.min(cap, energy + Math.max(0, seconds) * 2); if (state.endurance >= cap - 1e-9) { state.endurance = cap; state.recovering = false; } }
 function enduranceTravel(seconds) {
-  const run = runningPace(), walk = Math.min(1.4, run);
+  const run = runningPace() * (state.scooter === true && state.charging ? 0.5 : 1), walk = Math.min(1.4, run);
   let cap = enduranceCap(), energy = Number(state.endurance);
   if (!Number.isFinite(energy) || energy < 0) energy = cap;
   energy = Math.min(cap, energy);
@@ -1019,7 +1019,7 @@ travel = function(seconds) {
 const strideOriginalPace = pace;
 pace = function() {
   if (state.recovering && state.car !== true && state.roadScooter !== true &&
-      (state.scooter !== true || state.charging)) return Math.min(1.4, runningPace());
+      (state.scooter !== true || state.charging)) return Math.min(1.4, runningPace() * (state.scooter === true && state.charging ? 0.5 : 1));
   return strideOriginalPace();
 };
       if (away >= 2) {
@@ -1040,8 +1040,8 @@ pace = function() {
           "Saving is unavailable in this browser. Your progress may not persist.",
         );
     function weatherAt(ms) { return ["clear", "cloudy", "rain", "clear", state.distance >= 3000000 ? "snow" : "cloudy", "cloudy"][Math.floor(ms / 90000) % 6]; }
-    function weatherFactor(ms) { const weather = weatherAt(ms); return weather === "rain" ? (state.rainJacket === true ? 0.95 : 0.75) : weather === "snow" ? (state.winterCoat === true ? 0.9 : 0.6) : 1; }
-    function weatherTravel(seconds, start) { let end = start + seconds * 1000, meters = 0; while (start < end) { const next = Math.min(end, (Math.floor(start / 90000) + 1) * 90000); if (next <= start) break; meters += travel((next - start) / 1000) * weatherFactor(start); start = next; } return meters; }
+    function weatherFactor(ms) { const weather = weatherAt(ms); const vehicle = state.car === true ? "car" : state.roadScooter === true ? "roadScooter" : state.scooter === true && !state.charging ? "scooter" : ""; if (vehicle) { const gear = (state.vehicleWeather || {})[vehicle] || {}; return weather === "rain" ? (gear.rain ? 0.95 : 0.75) : weather === "snow" ? (gear.snow ? 0.9 : 0.6) : 1; } return weather === "rain" ? (state.rainJacket === true ? 0.95 : 0.75) : weather === "snow" ? (state.winterCoat === true ? 0.9 : 0.6) : 1; }
+    function weatherTravel(seconds, start) { let end = start + seconds * 1000, meters = 0; while (start < end) { let next = Math.min(end, (Math.floor(start / 90000) + 1) * 90000); if (state.scooter === true && state.car !== true && state.roadScooter !== true) { initBattery(); let phase = state.charging ? (batteryCapacity() - state.battery) / batteryRate() : state.battery / scooterPace(); if (phase <= 0.001) { state.battery = state.charging ? batteryCapacity() : 0; state.charging = !state.charging; phase = state.charging ? (batteryCapacity() - state.battery) / batteryRate() : state.battery / scooterPace(); } if (phase > 0.001) next = Math.min(next, start + phase * 1000); } const factor = weatherFactor(start); if (next <= start) break; meters += travel((next - start) / 1000) * factor; start = next; } return meters; }
     function boostMultiplier(now) { return (state.permanentBoost === true ? 2 : 1) * (Number(state.boostUntil) > now ? 2 : 1) * (Number(state.planeUntil) > now ? 2 : 1); }
     function boostTravel(seconds, start) {
       const end = start + seconds * 1000, ad = Number(state.boostUntil) || 0, plane = Number(state.planeUntil) || 0;
@@ -1061,7 +1061,7 @@ pace = function() {
           meters = boostTravel(seconds, lastTick) * routeSpeed();
         state.distance += meters;
         state.coins += meters * routeCoins();
-        lastTick = now;
+        lastTick = now; reward();
       }
       function save() {
   if (window.strideImporting) return;
@@ -1083,7 +1083,7 @@ pace = function() {
 function bulkGain(i, count) { const n = state.levels[i], end = Math.min(n + count, i === 0 ? 100 : 500); return [77, 66, 55][i] * Math.max(0, upgradeUnits(end) - upgradeUnits(n)) / 80390; }
 function gain(i) { return bulkGain(i, 1); }
 
-      function reward() {
+      function reward() { if (state.car === true || state.roadScooter === true || (state.scooter === true && !state.charging)) return;
         const r = rank(pace());
         let bonus = 0;
         for (let i = state.awarded + 1; i <= r; i++)
@@ -1110,7 +1110,7 @@ function gain(i) { return bulkGain(i, 1); }
       const target = Math.max(0, Math.min((i === 0 ? 100 : 500) - state.levels[i], buyChoice.value === "Max" ? 500 : Number(buyChoice.value)));
       let count = 0, total = 0;
       while (count < target) { const next = cost(i, state.levels[i] + count); if (buyChoice.value === "Max" && total + next > spendableCoins()) break; total += next; count++; }
-      return {count, total};
+      return count === 0 && target > 0 ? {count: 1, total: cost(i)} : {count, total};
     }
       const buttons = upgrades.map((u, i) => {
         const b = document.createElement("button");
@@ -1225,6 +1225,7 @@ function gain(i) { return bulkGain(i, 1); }
           e.setAttribute("d", t > 9 && t % 2 ? bodies[8] : bodies[k]);
           const sole = e.nextElementSibling,
             detail = sole.nextElementSibling;
+          sole.style.display = l === 0 ? "none" : "";
           sole.setAttribute(
             "d",
             k === 5
@@ -1266,6 +1267,7 @@ function gain(i) { return bulkGain(i, 1); }
       " · Shoe speed increases with each level.";
       }
       function render() {
+        $("foot-speed").textContent = "Foot speed: " + fixed(runningPace()) + " m/s";
         renderShoes();
         document
           .querySelector(".scene")
@@ -1322,9 +1324,9 @@ function gain(i) { return bulkGain(i, 1); }
             cardTitle(i, u.name) +
             "</strong><small>Lv " +
             state.levels[i] +
-        " · Buy " + q.count + " · +" +
-          bulkGain(i, q.count).toFixed(6) +
-            ' m/s</small></span><span class="price">' +
+        (max ? "" : " · Buy " + q.count + " · +") +
+           (max ? "" : bulkGain(i, q.count).toFixed(6) + " m/s") +
+            '</small></span><span class="price">' +
         (max ? "MAX" : q.count ? fmt(c) : "Next: " + fmt(cost(i))) +
             "<small>" +
             (max ? "" : "StrideCoin") +
@@ -1375,6 +1377,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         advance();
         save();
       });
+      function vehicleOwned() { if (!state.vehicleOwned || typeof state.vehicleOwned !== "object") state.vehicleOwned = { scooter: !!(state.scooter || state.roadScooter || state.car), roadScooter: !!(state.roadScooter || state.car), car: !!state.car }; return state.vehicleOwned; }
       const scooterButton = document.createElement("button");
       scooterButton.type = "button";
       scooterButton.className = "upgrade";
@@ -1399,7 +1402,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         const owned = state.scooter === true,
           unlocked = state.levels[0] >= 15;
         scooterButton.disabled =
-          owned || !unlocked || spendableCoins() < scooterCost;
+          vehicleOwned().scooter || !unlocked || spendableCoins() < scooterCost;
         scooterButton.style.display = scooterButton.disabled ? "none" : "";
         scooterButton.innerHTML =
           '<span class="icon">🛴</span><span class="info"><strong>Scooter</strong><small>' +
@@ -1430,11 +1433,11 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         advance();
         if (
           state.levels[0] >= 15 &&
-          !state.scooter &&
+          !vehicleOwned().scooter &&
           spendableCoins() >= scooterCost
         ) {
           spendCoins(scooterCost);
-          state.scooter = true;
+          vehicleOwned().scooter = true; state.scooter = true;
           initBattery();
           reward();
           save();
@@ -1468,6 +1471,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
           $("shop").appendChild(b);
           return b;
         });
+      function batteryBundle(i) { const level = state.batteryLevels[i], target = Math.max(0, Math.min(100 - level, buyChoice.value === "Max" ? 100 : Number(buyChoice.value))); let count = 0, total = 0; while (count < target) { const next = Math.ceil(scooterCost * 0.1 * Math.pow(1.6, level + count)); if (buyChoice.value === "Max" && total + next > spendableCoins()) break; total += next; count++; } return count === 0 && target > 0 ? {count: 1, total: batteryCost(i)} : {count, total}; }
       function batteryCost(i) {
         return Math.ceil(
           scooterCost * 0.1 * Math.pow(1.6, state.batteryLevels[i]),
@@ -1475,18 +1479,8 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
       }
       batteryButtons.forEach((b, i) =>
         b.addEventListener("click", () => {
-          advance();
-          if (
-            state.scooter === true &&
-            state.batteryLevels[i] < 100 &&
-            spendableCoins() >= batteryCost(i)
-          ) {
-            spendCoins(batteryCost(i));
-            state.batteryLevels[i]++;
-            reward();
-            save();
-          }
-          render();
+        advance(); const q = batteryBundle(i); if (state.scooter === true && q.count > 0 && spendableCoins() >= q.total) { spendCoins(q.total); state.batteryLevels[i] += q.count; reward(); save(); }
+                  render();
         }),
       );
       const scooterRender = render;
@@ -1539,7 +1533,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         batteryButtons.forEach((b, i) => {
           const level = state.batteryLevels[i],
             maxed = level >= 100,
-            cost = batteryCost(i);
+            q = batteryBundle(i), cost = q.total;
           b.disabled = maxed || spendableCoins() < cost;
           const signature = level + ":" + cost + ":" + details[i];
           if (b.dataset.signature !== signature)
@@ -1550,7 +1544,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
               batteryNames[i] +
               "</strong><small>Lv " +
               level +
-              " · " +
+              (maxed ? "" : " · Buy " + q.count) + " · " +
               details[i] +
               '</small></span><span class="price">' +
               (maxed ? "MAX" : fmt(cost)) +
@@ -1594,12 +1588,12 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         roadArt.style.cssText = "position:absolute;z-index:2;width:160px;height:160px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
         roadArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="fuel-pump"><rect x="4" y="93" width="18" height="32" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="7" y="97" width="12" height="8" rx="1" fill="#79c7b4" stroke-width="1"/><path d="M22 101 Q28 101 28 111 L28 119" fill="none" stroke-width="2"/></g><circle cx="44" cy="132" r="12" fill="#173e3d"/><circle cx="120" cy="132" r="12" fill="#173e3d"/><circle cx="44" cy="132" r="5" fill="#dbe5d5"/><circle cx="120" cy="132" r="5" fill="#dbe5d5"/><path d="M30 114 Q30 95 48 93 H67 Q76 93 78 110 H103 L110 83 Q113 75 122 77 Q131 78 132 87 V116 Q132 124 122 126 H44 Q31 126 30 114 Z" fill="#79c7b4" stroke-width="3"/><path d="M37 109 Q40 99 53 99 H66 Q70 99 72 106 L73 120 H43 Q37 119 37 109 Z" fill="#a8e2d4" stroke-width="2"/><path d="M48 92 H72" stroke-width="6"/><path d="M111 77 L108 64 H101" fill="none" stroke-width="4"/><circle cx="129" cy="85" r="4" fill="#fff6c9" stroke-width="2"/><circle cx="65" cy="44" r="12" fill="#fff6d9" stroke-width="3"/><path d="M54 42 Q56 29 66 30 Q75 30 77 40 Z" fill="#f6a34c" stroke-width="2"/><path d="M65 58 L63 83 M65 64 L83 73 L104 67 M63 83 L81 94 L93 110 L101 110" fill="none" stroke-width="6"/></g>';
         scene.appendChild(roadArt);
-        roadButton.addEventListener("click", () => { advance(); if (state.scooter === true && state.roadScooter !== true && spendableCoins() >= roadCost) { spendCoins(roadCost); state.roadScooter = true; state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
+        roadButton.addEventListener("click", () => { advance(); const owned = vehicleOwned(); if (owned.scooter && !owned.roadScooter && spendableCoins() >= roadCost) { spendCoins(roadCost); owned.roadScooter = true; state.scooter = false; state.roadScooter = true; state.car = false; state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
         const electricRender = render;
         render = function() {
         electricRender();
         const owned = state.roadScooter === true;
-        roadButton.style.display = state.scooter === true && !owned ? "" : "none";
+        roadButton.style.display = vehicleOwned().scooter && !vehicleOwned().roadScooter ? "" : "none";
         roadButton.disabled = spendableCoins() < roadCost;
         roadButton.innerHTML = '<span class="icon">🛵</span><span class="info"><strong>Road Scooter</strong><small>35 m/s · rides 2 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(roadCost) + '<small>StrideCoin</small></span>';
         roadPanel.style.display = owned ? "" : "none"; roadArt.style.display = owned ? "block" : "none";
@@ -1626,12 +1620,12 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         carArt.style.cssText = "position:absolute;z-index:2;width:200px;height:140px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
         carArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="car-pump"><rect x="2" y="64" width="20" height="48" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="6" y="69" width="12" height="9" fill="#79c7b4"/><path d="M22 72 Q29 72 28 85 L26 95" fill="none" stroke-width="2"/></g><path d="M36 96 L42 80 L65 76 L82 53 L126 52 L146 76 L175 80 Q185 82 187 93 L187 108 L36 108 Z" fill="#ba7659" stroke-width="3"/><path d="M69 76 L84 57 L105 57 L105 76 Z M110 57 L124 57 L141 76 L110 76 Z" fill="#c3dfd2" stroke-width="2"/><circle cx="96" cy="65" r="6" fill="#fff6d9" stroke-width="2"/><path d="M96 71 L99 76 M99 74 L106 72 M130 58 L126 64 L131 67 L127 72" fill="none" stroke-width="2"/><path d="M109 79 L109 103 M114 82 L122 82 M40 97 L52 97 M177 89 L185 90" fill="none" stroke-width="2"/><path d="M48 85 l9 -3 l5 4 l-3 4 l-10 1 Z M134 91 l8 -3 l7 3 l-3 5 l-10 -1 Z" fill="#8b4f3d" stroke="none"/><path d="M72 95 l9 2 M74 99 l5 1 M154 83 l7 2" stroke="#e3a883" stroke-width="2"/><circle cx="63" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="156" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="63" cy="109" r="5" fill="#c4bfa5"/><circle cx="156" cy="109" r="5" fill="#8f9d91"/><path d="M33 105 L40 105 M184 105 L192 105" stroke="#697f76" stroke-width="4"/></g>';
         scene.appendChild(carArt);
-        carButton.addEventListener("click", () => { advance(); if (state.roadScooter === true && state.car !== true && spendableCoins() >= carCost) { spendCoins(carCost); state.car = true; state.carPhase = 0; state.carFueling = false; state.roadFueling = false; reward(); save(); } render(); });
+        carButton.addEventListener("click", () => { advance(); const owned = vehicleOwned(); if (owned.roadScooter && !owned.car && spendableCoins() >= carCost) { spendCoins(carCost); owned.car = true; state.scooter = false; state.roadScooter = false; state.car = true; state.carPhase = 0; state.carFueling = false; reward(); save(); render(); } });
         const roadRender = render;
         render = function() {
         roadRender();
         const owned = state.car === true;
-        carButton.style.display = state.roadScooter === true && !owned ? "" : "none";
+        carButton.style.display = vehicleOwned().roadScooter && !vehicleOwned().car ? "" : "none";
         carButton.disabled = spendableCoins() < carCost;
         carButton.innerHTML = '<span class="icon">&#128663;</span><span class="info"><strong>Beat-up Car</strong><small>45 m/s · drives 3 min, then stops 20 s for fuel</small></span><span class="price">' + fmt(carCost) + '<small>StrideCoin</small></span>';
         carArt.style.display = owned ? "block" : "none";
@@ -1908,6 +1902,7 @@ body.dark-mode .fun-card, body.dark-mode .insight { background:#263d32; color:#e
 body.dark-mode .fun-card h2, body.dark-mode .fun-card p, body.dark-mode .insight h2, body.dark-mode .insight p { color:#eef7ef; }
 body.dark-mode #shoe-info, body.dark-mode #shop .info, body.dark-mode #shop .info * { color:#173e3d; }
 body.dark-mode .insight, body.dark-mode .insight * { color:#eef7ef; }
+body.dark-mode #boost-card { background:#263d32 !important; color:#eef7ef !important; } body.dark-mode #boost-restore { color:#d3ebdf !important; } body.dark-mode section[aria-label="Weather clothing shop"] { color:#eef7ef; } body.dark-mode section[aria-label="Weather clothing shop"] .section-head p, body.dark-mode section[aria-label="Weather clothing shop"] .hint { color:#d3ebdf; } body.dark-mode section[aria-label="Weather clothing shop"] .upgrade { background:#29423d; color:#eef7ef; border-color:#5b7b6e; }
 
 
 </style>
@@ -2029,6 +2024,7 @@ document.getElementById("rain-gear").closest("section").classList.add("weather-g
 @keyframes flap-l { 0%,100% { transform:rotate(-18deg); } 50% { transform:rotate(25deg); } }
 @keyframes flap-r { 0%,100% { transform:rotate(18deg); } 50% { transform:rotate(-25deg); } }
 .bird-pass .night-bird{display:none}.scene[data-time=night] .night-bird{display:inline-block}.scene[data-time=night] .day-bird{display:none}.day-bird:last-child{margin-left:8px;transform:translateY(-7px)}.day-wing{animation:flap-r .7s ease-in-out infinite}.day-bird:last-child .day-wing{animation-delay:-.2s}
+.bird-pass { width:84px; white-space:nowrap; display:block; animation:bird-cross 24s linear infinite; } @keyframes bird-cross { 0% { left:100%; opacity:1; } 35% { left:-100px; opacity:1; } 36%,100% { left:-100px; opacity:0; } }
 </style>
 <script>
 (() => {
@@ -2190,13 +2186,14 @@ render();
 (() => {
 const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car. Gains double at levels 10, 25, 50, and 100.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
 const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["Base gain: +10% speed", "Base gain: +20% driving time"], tuneCosts = [3000000, 5000000];
-tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level, before = carSpec(); if (state.car !== true || level >= 100 || spendableCoins() < cost) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; spendCoins(cost); state.carTuning[i]++; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
+function tuneBundle(i) { const level = carTuneLevel(i), target = Math.max(0, Math.min(100 - level, buyChoice.value === "Max" ? 100 : Number(buyChoice.value))); let count = 0, total = 0; while (count < target) { const next = tuneCosts[i] * 2 ** (level + count); if (buyChoice.value === "Max" && total + next > spendableCoins()) break; total += next; count++; } return count === 0 && target > 0 ? {count: 1, total: tuneCosts[i] * 2 ** level} : {count, total}; }
+tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const q = tuneBundle(i), before = carSpec(); if (state.car !== true || !q.count || spendableCoins() < q.total) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; spendCoins(q.total); state.carTuning[i] += q.count; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
 function updateGarage() {
 garage.hidden = state.car !== true;
 tuneButtons.forEach((b, i) => {
-const level = carTuneLevel(i), cost = tuneCosts[i] * 2 ** level;
+const level = carTuneLevel(i), q = tuneBundle(i), cost = q.total;
 b.disabled = level >= 100 || spendableCoins() < cost;
-b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 100 ? 'MAX' : fmt(cost) + ' StrideCoin') + '</b>';
+b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 100 ? 'MAX' : String("Buy ") + q.count + " · " + fmt(cost) + " StrideCoin") + '</b>';
 });
 }
 const garageRender = render; render = function() { garageRender(); updateGarage(); }; render();
@@ -2451,6 +2448,7 @@ const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
 const c = new A(), m = c.createGain(), f = c.createGain();
 m.gain.value = 0; f.gain.value = 0; m.connect(c.destination); f.connect(c.destination);
 ctx = c; musicBus = m; fxBus = f; applyVolume(); setInterval(schedule, 100);
+const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), samples = buf.getChannelData(0); for (let j = 0; j < samples.length; j++) samples[j] = Math.random() * 2 - 1; const src = c.createBufferSource(), filter = c.createBiquadFilter(), wind = c.createGain(); src.buffer = buf; src.loop = true; filter.type = "lowpass"; filter.frequency.value = 600; wind.gain.value = 0; src.connect(filter); filter.connect(wind); wind.connect(f); src.start(); setInterval(() => { const v = Math.max(0, pace() * weatherFactor(Date.now()) * routeSpeed() * boostMultiplier(Date.now())); wind.gain.setTargetAtTime(Math.min(.3, .02 + .02 * Math.sqrt(v)), c.currentTime, .5); }, 250);
 }
 if (ctx.state !== "running") ctx.resume().then(() => { next = ctx.currentTime + .05; }).catch(() => {});
 } catch (e) {}
@@ -2639,7 +2637,7 @@ if (sceneryToggle) sceneryToggle.addEventListener("change", () => { current = st
 .car-pass { animation-duration:36s; animation-delay:3s; }
 @keyframes car-cross { 0% { left:var(--traffic-from,100%); opacity:1; } 14% { left:var(--traffic-to,-230px); opacity:1; } 15%,100% { left:var(--traffic-to,-230px); opacity:0; } }
 .car-pass[data-direction="right"] { --traffic-from:-230px; --traffic-to:100%; }
-.car-pass[data-direction="right"] > svg { transform:scaleX(-1); }
+.car-pass[data-facing="right"] > svg { transform:scaleX(-1); }
 .car-pass .traffic-wheel { transform-box:fill-box; transform-origin:center; animation:traffic-roll .75s linear infinite; }
 @keyframes traffic-roll { to { transform:rotate(-360deg); } }
 </style>
@@ -2659,7 +2657,7 @@ let direction = Math.random() < .5 ? "right" : "left", streak = 0;
 const wheel = x => `<g class="traffic-wheel"><circle cx="${x}" cy="52" r="9" fill="#1b2f30"/><circle cx="${x}" cy="52" r="5" fill="#d7e4dc"/><path d="M${x-4} 52h8 M${x} 48v8" stroke="#58716e" stroke-width="1.5"/></g>`;
 function nextCar() {
 if (streak >= 2 || Math.random() < .5) { direction = direction === "right" ? "left" : "right"; streak = 0; }
-car.dataset.direction = direction; streak++;
+const speed = Math.max(0, pace() * weatherFactor(Date.now()) * routeSpeed() * boostMultiplier(Date.now())), relative = direction === "left" ? -(20 + speed) : 20 - speed; car.dataset.facing = direction; car.dataset.direction = relative < 0 ? "left" : "right"; car.style.animationDuration = Math.max(8, Math.min(180, 720 / Math.max(2, Math.abs(relative)))) + "s"; streak++;
 mi = (mi + 1 + Math.floor(Math.random()*(models.length-1))) % models.length;
 ci = (ci + 1 + Math.floor(Math.random()*(colors.length-1))) % colors.length;
 const m = models[mi]; car.dataset.type = m[0]; car.dataset.color = colors[ci];
@@ -2679,6 +2677,6 @@ nextCar();
 car.addEventListener("animationiteration", e => { if (e.target === car && e.animationName === "car-cross") nextCar(); });
 })();
 </script>
-</body>
+<style>body.dark-mode .vehicle-weather { color:#eef7ef; } body.dark-mode .vehicle-weather .hint { color:#d3ebdf; } body.dark-mode .vehicle-weather .upgrade { background:#29423d; color:#eef7ef; border-color:#5b7b6e; }</style><script>(() => { const panel = document.createElement("section"); panel.className = "vehicle-weather"; panel.setAttribute("aria-label", "Vehicle weather upgrades"); panel.innerHTML = '<div class="section-head"><h2>Vehicle weather upgrades</h2><p>Protection applies automatically while riding.</p></div><p class="hint">Rain penalty: 25% to 5%. Snow penalty: 40% to 10%.</p><div class="shop"></div>'; document.querySelector('section[aria-label="Weather clothing shop"]').after(panel); const shop = panel.querySelector(".shop"); const items = [["scooter","Electric scooter","rain","Rain treads",100000],["scooter","Electric scooter","snow","Snow tires & de-icing",250000],["roadScooter","Road scooter","rain","Rain treads",600000],["roadScooter","Road scooter","snow","Snow tires & de-icing",1500000],["car","Car","rain","Rain tires",1000000],["car","Car","snow","Snow tires & de-icing",2500000]]; const buttons = items.map(([vehicle,label,kind,name,cost]) => { const b = document.createElement("button"); b.type = "button"; b.className = "upgrade"; b.style.justifyContent = "space-between"; b.innerHTML = '<span><strong></strong><br><small></small></span><span></span>'; b.querySelector("strong").textContent = label + ": " + name; b.querySelector("small").textContent = kind === "rain" ? "Rain penalty: 25% to 5%" : "Snow penalty: 40% to 10%"; b.addEventListener("click", () => { advance(); if (!vehicleOwned()[vehicle] || (state.vehicleWeather && state.vehicleWeather[vehicle] && state.vehicleWeather[vehicle][kind]) || spendableCoins() < cost) { render(); return; } if (!state.vehicleWeather || typeof state.vehicleWeather !== "object") state.vehicleWeather = {}; if (!state.vehicleWeather[vehicle] || typeof state.vehicleWeather[vehicle] !== "object") state.vehicleWeather[vehicle] = {}; spendCoins(cost); state.vehicleWeather[vehicle][kind] = true; save(); render(); }); shop.appendChild(b); return b; }); function updateVehicleWeather() { const owned = vehicleOwned(); panel.style.display = items.some(([v]) => owned[v]) ? "" : "none"; items.forEach(([vehicle,label,kind,name,cost],i) => { const b = buttons[i], bought = !!(state.vehicleWeather && state.vehicleWeather[vehicle] && state.vehicleWeather[vehicle][kind]); b.style.display = owned[vehicle] ? "" : "none"; b.disabled = bought || spendableCoins() < cost; b.lastElementChild.textContent = bought ? "Owned" : fmt(cost) + " StrideCoin"; }); } const previousRender = render; render = function() { previousRender(); updateVehicleWeather(); }; render(); })();</script><style>.travel-controls{margin:14px 0;padding:16px;border-radius:20px;background:#d6e5db;color:#173e3d}.travel-controls h2{margin:0 0 5px;font-size:18px}.travel-controls p{margin:0 0 10px;font-size:12px}.travel-choices,.skin-choices{display:flex;flex-wrap:wrap;gap:8px}.travel-choices button{padding:9px 12px;border:1px solid #779e8c;border-radius:12px;background:#f4f7f0;color:#173e3d;font-weight:700}.travel-choices button[aria-pressed=true]{background:#347d63;color:white}.skin-picker{margin:12px 0}.skin-picker strong{display:block;margin-bottom:8px}.skin-choices button{width:40px;height:40px;border:2px solid #173e3d;border-radius:50%;cursor:pointer}.skin-choices button[aria-pressed=true]{outline:3px solid #4e9679;outline-offset:2px}body.dark-mode .travel-controls{background:#29423d;color:#eef7ef}body.dark-mode .travel-choices button{background:#3b5a50;color:#eef7ef;border-color:#91b7a5}body.dark-mode .travel-choices button[aria-pressed=true]{background:#73b99a;color:#102c24}body.dark-mode .skin-choices button{border-color:#eef7ef}</style><script>(()=>{ const panel=document.createElement("section"); panel.className="travel-controls"; panel.setAttribute("aria-label","Travel type"); panel.innerHTML='<h2>Travel type</h2><p>Switch between your owned travel types.</p><div class="travel-choices"></div>'; document.getElementById("boost-card").before(panel); const modes=[["foot","On foot"],["scooter","Electric scooter"],["roadScooter","Road scooter"],["car","Car"]]; const modeButtons=modes.map(([key,label])=>{const b=document.createElement("button"); b.type="button"; b.textContent=label; b.addEventListener("click",()=>{if(key!=="foot"&&!vehicleOwned()[key])return; advance(); state.scooter=key==="scooter"; state.roadScooter=key==="roadScooter"; state.car=key==="car"; save(); render();}); panel.querySelector(".travel-choices").appendChild(b); return b;}); const palette=[["Default","#fff6d9"],["Light","#f1c7a4"],["Medium light","#d99b72"],["Medium","#b57a58"],["Deep","#8b563c"],["Dark","#593629"]]; const settings=[...document.querySelectorAll("section")].find(s=>s.querySelector("h2")?.textContent.trim()==="Settings"); const picker=document.createElement("div"); picker.className="skin-picker"; picker.innerHTML='<strong>Skin tone</strong><div class="skin-choices" role="group" aria-label="Skin tone presets"></div>'; settings.querySelector("h2").after(picker); const skinButtons=palette.map(([label,color])=>{const b=document.createElement("button"); b.type="button"; b.setAttribute("aria-label",label); b.title=label; b.style.background=color; b.addEventListener("click",()=>{state.skinTone=color; save(); render();}); picker.querySelector(".skin-choices").appendChild(b); return b;}); const runnerHead=document.querySelector('svg.runner circle[cx="84"]'), runnerNose=document.querySelector('svg.runner path[d^="M99 39"]'); const heads=[runnerHead,scooterArt.querySelector('circle[cx="80"]'),roadArt.querySelector('circle[cx="65"]'),carArt.querySelector('circle[cx="96"]')]; const ns="http://www.w3.org/2000/svg"; function adorn(art,markup){const g=document.createElementNS(ns,"g"); g.innerHTML=markup; art.appendChild(g); return g;} const scooterFace=adorn(scooterArt,'<circle cx="88" cy="28" r="1.7" fill="#173e3d"/><path class="skin-nose" d="M93 31 L97 33 L93 35 Z" stroke="#173e3d" stroke-width="1.5" stroke-linejoin="round"/>'); const roadFace=adorn(roadArt,'<path d="M53 42 Q53 28 65 27 Q76 27 79 40 L75 41 Q65 37 53 42 Z" fill="#6aa99a" stroke="#173e3d" stroke-width="2" stroke-linejoin="round"/><path d="M56 42 L58 51 Q63 57 69 52" fill="none" stroke="#173e3d" stroke-width="1.5"/><circle cx="72" cy="43" r="1.5" fill="#173e3d"/><path class="skin-nose" d="M76 45 L79 47 L76 49 Z" stroke="#173e3d" stroke-width="1.3" stroke-linejoin="round"/>'); const carFace=adorn(carArt,'<circle cx="99" cy="63.5" r="1" fill="#173e3d"/><path class="skin-nose" d="M101 65 L103 66 L101 67 Z" stroke="#173e3d" stroke-width=".8" stroke-linejoin="round"/>'); function updateExtras(){const owned=vehicleOwned();document.querySelector(".next-vehicle-locked").style.display=owned.scooter?"none":""; panel.style.display=modes.slice(1).some(([k])=>owned[k])?"":"none"; const active=state.car?"car":state.roadScooter?"roadScooter":state.scooter?"scooter":"foot"; modeButtons.forEach((b,i)=>{const k=modes[i][0]; b.style.display=k==="foot"||owned[k]?"":"none"; b.setAttribute("aria-pressed",String(k===active));}); const color=palette.some(p=>p[1]===state.skinTone)?state.skinTone:palette[0][1]; heads.forEach(h=>h.setAttribute("fill",color)); runnerNose.setAttribute("fill",color); [scooterFace,roadFace,carFace].forEach(g=>g.querySelector(".skin-nose").setAttribute("fill",color)); skinButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(palette[i][1]===color)));} const prior=render; render=function(){prior(); updateExtras();}; document.querySelectorAll(".travel-controls,.vehicle-weather").forEach(e=>{e.dataset.page="shop";e.hidden=document.getElementById("boost-card").hidden;});render(); })();</script><style>body.dark-mode .weather-gear{background:#29423d!important;color:#eef7ef}body.dark-mode .weather-gear::before{color:#b9d7c8}body.dark-mode .weather-gear .upgrade>span:last-child{color:#c9e4d6}</style><style>body.dark-mode #car-garage h2{color:#173e3d}</style></body>
 </html>
 
