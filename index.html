@@ -781,8 +781,8 @@
       const tiers = [
         ["Walking", 1],
         ["Jogging", 2.5],
-        ["Running", 5],
-        ["Sprinting", 10],
+        ["Running", 4],
+        ["Sprinting", 7],
         ["Blazing", 20],
         ["Supersonic", 40],
         ["Warp speed", 80],
@@ -861,9 +861,9 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
             ? "Quick pace"
             : v < 2.5
               ? "Power walking"
-              : v < 5
+              : v < 4
                 ? "Jogging"
-                : v < 10
+                : v < 7
                   ? "Running"
                   : "Sprinting";
       }
@@ -968,7 +968,7 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
         }
         return meters;
       }
-function baseRouteSpeed() { return 1 + ([1000,5000,10000,42195,100000,500000,1000000,3000000].filter(d => state.distance >= d).length + Math.min(6, Math.max(0, state.awarded || 0))) * 0.01; } function routeCoins() { return 1; }
+function baseRouteSpeed() { return 1 + ([100,500,1000,2000,3000,5000,7500,10000,15000,21097,25000,42195,50000,75000,100000,150000,250000,500000,750000,1000000,2000000,3000000,5000000,10000000].filter(d => state.distance >= d).length + Math.min(6, Math.max(0, state.awarded || 0))) * 0.01; } function routeCoins() { return 1; }
 let doubleTestSpeed = false;
 function routeSpeed() { return baseRouteSpeed() * (doubleTestSpeed ? 2 : 1); }
 
@@ -1003,7 +1003,7 @@ function enduranceTravel(seconds) {
       if (energy >= cap - 1e-9) { energy = cap; recovering = false; }
     } else {
       if (energy <= 0) { recovering = true; continue; }
-      const drain = run < 5 ? 0.25 : 1; const t = Math.min(seconds, energy / drain); meters += run * t; energy -= drain * t; seconds -= t;
+      const drain = run < 4 ? 0.25 : 1; const t = Math.min(seconds, energy / drain); meters += run * t; energy -= drain * t; seconds -= t;
 
       state.cardioSeconds = Math.max(0, Number(state.cardioSeconds) || 0) + t;
       cap = enduranceCap();
@@ -1276,7 +1276,7 @@ function gain(i) { return bulkGain(i, 1); }
           .querySelector(".scene")
           .style.setProperty(
             "--stride-angle",
-            27 + 2 * Math.min(state.levels[1], 8) + "deg",
+            (s => s < 2.5 ? 25 : s < 4 ? 34 : s < 7 ? 40 : 46)(pace() * weatherFactor(Date.now())) + "deg",
           );
         const v = pace() * weatherFactor(Date.now()),
           r = rank(v),
@@ -1924,18 +1924,26 @@ nav.querySelector('[data-target="routes"]').textContent = "Achievements";
 const panel = document.querySelector(".fun-card");
 panel.innerHTML = '<h2>Achievements</h2><p>Each unlock adds 1% permanent speed.</p><div class="medal-grid"></div><p class="medal-detail" aria-live="polite">Select an achievement to see its requirement.</p>';
 const medals = [["&#127937;","First Kilometer",1000,"1 km"],["&#127807;","5K Explorer",5000,"5 km"],["&#128293;","10K Streak",10000,"10 km"],["&#127941;","Marathoner",42195,"42.195 km"],["&#127748;","Century Stride",100000,"100 km"],["&#128640;","Breakaway",500000,"500 km"],["&#127757;","Million Meters",1000000,"1,000 km"],["&#10052;","Snowbound",3000000,"3,000 km"]];
+[
+[100,"First Steps","100 m"],[500,"Half Kilometer","500 m"],[2000,"Two K Trek","2 km"],[3000,"Three K Journey","3 km"],
+[7500,"Seven and a Half","7.5 km"],[15000,"15K Traveler","15 km"],[21097,"Half Marathon","21.097 km"],[25000,"Quarter Century","25 km"],
+[50000,"Ultra Distance","50 km"],[75000,"75K Wanderer","75 km"],[150000,"150K Voyager","150 km"],[250000,"Quarter Million","250 km"],
+[750000,"Long Haul","750 km"],[2000000,"Two Million Meters","2,000 km"],[5000000,"Five Million Meters","5,000 km"],[10000000,"Ten Million Meters","10,000 km"]
+].forEach(([goal,name,requirement],i) => medals.push([["&#127775;","&#128099;","&#127942;","&#127758;"][i % 4],name,goal,requirement]));
 const grid = panel.querySelector(".medal-grid"), detail = panel.querySelector(".medal-detail");
 const total = document.createElement("p"); grid.before(total);
 function updateTotal() { total.textContent = "Total permanent speed increase: +" + Math.round((baseRouteSpeed() - 1) * 100) + "%"; }
 updateTotal(); setInterval(updateTotal, 1000);
 medals.forEach(([icon,name,goal,requirement]) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = '<span>'+icon+'</span><b>'+name+'</b><small></small>'; b.onclick = () => { detail.textContent = name + ": Travel " + requirement + " total. " + (state.distance >= goal ? "Unlocked" : "Locked") + " · +1% speed"; }; grid.append(b); });
+[...grid.children].forEach((b,i) => b.dataset.medalIndex = i);
+[...grid.children].sort((a,b) => medals[a.dataset.medalIndex][2] - medals[b.dataset.medalIndex][2]).forEach(b => grid.append(b));
 grid.before(detail); grid.addEventListener("click", () => detail.scrollIntoView({block:"nearest"}));
-function updateMedals() { [...grid.children].forEach((b,i) => { const ok = state.distance >= medals[i][2]; b.classList.toggle("earned",ok); b.querySelector("small").textContent = ok ? "Unlocked" : "Locked"; }); }
+function updateMedals() { [...grid.children].forEach((b,i) => { const ok = state.distance >= medals[b.dataset.medalIndex][2]; b.classList.toggle("earned",ok); b.querySelector("small").textContent = ok ? "Unlocked" : "Locked"; }); }
 updateMedals(); setInterval(updateMedals,1000);
 grid.insertAdjacentHTML("beforebegin","<h3>Distance</h3>");
 grid.insertAdjacentHTML("afterend",'<h3>Speed</h3><div class="medal-grid speed-medals"></div>');
 const speedGrid = panel.querySelector(".speed-medals");
-const speedMedals = [["&#127939;","First Jog",2.5],["&#128095;","Fast Feet",5],["&#128168;","Sprinter",10],["&#128293;","Blazing Pace",20],["&#9889;","Speed Demon",40],["&#128640;","Warp Rider",80]];
+const speedMedals = [["&#127939;","First Jog",2.5],["&#128095;","Fast Feet",4],["&#128168;","Sprinter",7],["&#128293;","Blazing Pace",20],["&#9889;","Speed Demon",40],["&#128640;","Warp Rider",80]];
 const popupStyle = document.createElement("style");
 popupStyle.textContent = ".achievement-popup{position:fixed;z-index:1000;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:#f8f3ed;color:#173e3d;border:2px solid #71a97c;border-radius:18px;padding:16px;box-shadow:0 8px 30px #173e3d55;text-align:center}.achievement-popup[hidden]{display:none}.achievement-popup small,.achievement-popup strong{display:block}.achievement-popup small{font-weight:800;letter-spacing:.08em;color:#43836e}.achievement-popup strong{font-size:20px}.achievement-popup p{margin:6px 0 12px}.achievement-popup .popup-icon{font-size:32px}.achievement-popup button{background:#285c50;color:white;border:0;border-radius:12px;padding:10px 22px;font:inherit;font-weight:700;cursor:pointer}body.dark-mode .achievement-popup{background:#263d32;;color:#eef7ef;border-color:#90c69b}body.dark-mode .achievement-popup small{color:#add8bf}";
 document.head.append(popupStyle);
@@ -1962,7 +1970,7 @@ ap.querySelector("p").textContent = (id[0] === "d" ? "Travel " + item[3] + " tot
 ap.querySelector("button").onclick = () => { popupQueue().shift(); save(); showAchievementPopup(); };
 function checkAchievementPopups() {
 const d = Number(state.distance) || 0, a = Number(state.awarded) || 0, q = popupQueue(); let added = false;
-medals.forEach((m,i) => { if (seenDistance < m[2] && d >= m[2]) { q.push("d" + i); added = true; } });
+medals.map((m,i) => [m,i]).sort((a,b) => a[0][2]-b[0][2]).forEach(([m,i]) => { if (seenDistance < m[2] && d >= m[2]) { q.push("d" + i); added = true; } });
 speedMedals.forEach((m,i) => { if (seenAwarded <= i && a > i) { q.push("s" + i); added = true; } });
 seenDistance = d; seenAwarded = a; if (added) save(); showAchievementPopup();
 }
