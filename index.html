@@ -820,9 +820,10 @@
         storageOK = false;
       }
 const initialAchievementProgress = { distance: state.distance, awarded: state.awarded };
+const DEVELOPMENT_BUILD = false; // Set true only in development builds.
 let unlimitedTestCoins = false;
-function spendableCoins() { return unlimitedTestCoins ? Number.MAX_VALUE : state.coins; }
-function spendCoins(cost) { if (!unlimitedTestCoins) state.coins -= cost; }
+function spendableCoins() { return DEVELOPMENT_BUILD && unlimitedTestCoins ? Number.MAX_VALUE : state.coins; }
+function spendCoins(cost) { if (!(DEVELOPMENT_BUILD && unlimitedTestCoins)) state.coins -= cost; }
 if (state.levels[0] > 100) { state.legacyShoeLevel = state.levels[0]; state.levels[0] = 100; }
       function shoeBoost(n) {
         return Math.pow(1.5, Math.floor((n + 1) / 10));
@@ -840,9 +841,7 @@ function runningPace() { return 1 + (77 * upgradeUnits(Math.min(100, state.level
 
     function milestoneGrowth(n, r) { return 1 + (r - 1) * upgradeUnits(n) / 27; }
 
-    function scooterPace() {
-        return 7 + 0.01 * upgradeUnits(state.batteryLevels[0]);
-      }
+    function scooterPace(level = state.batteryLevels[0]) { return 7 + 0.01 * upgradeUnits(level); }
       function carSpec() { return [{name:"Beat-up Car",speed:45,drive:180,fuel:20}, {name:"Mid-range Sedan",speed:60,drive:240,fuel:20,cost:1e7}, {name:"High-end Car",speed:80,drive:300,fuel:20,cost:3e7}, {name:"Race Car",speed:100,drive:360,fuel:20,cost:1e8}][Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0))]; }
 const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray(state.carTuning) ? state.carTuning[i] : 0; return Number.isInteger(n) && n >= 0 && n <= 100 ? n : 0; } carSpec = function() { const s = stockCarSpec(); return { ...s, speed: ({45:22,60:32,80:45,100:65}[s.speed]) * (1 + 0.001 * upgradeUnits(carTuneLevel(0))), drive: Math.round(s.drive * (1 + 0.2 * upgradeUnits(carTuneLevel(1)))) }; };
       function pace() {
@@ -875,7 +874,7 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
       }
       function fmt(n) {
       try { if (localStorage.getItem("idle-stride-scientific") === "1" && Math.abs(n) >= 1000) return n.toExponential(3).replace(/\.?0+(?=e)/, ""); } catch (e) {}
-      if (Math.abs(n) < 1e9) return Math.floor(n).toLocaleString();
+      if (Math.abs(n) < 1000) return Math.floor(n).toLocaleString();
         if (n >= 1e18) return n.toExponential(2).replace(/\.?0+(?=e)/, "");
         if (n < 1000) return Math.floor(n).toLocaleString();
         const a = ["K", "M", "B", "T", "Qa"];
@@ -884,7 +883,8 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
           n /= 1000;
           i++;
         }
-        return n.toFixed(n < 10 ? 1 : 0).replace(/\.0$/, "") + a[i];
+        if (n >= 999.5 && i < a.length - 1) { n /= 1000; i++; }
+        return Number(n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0)) + a[i];
       }
       function fixed(n) {
         return n < 1000 ? n.toFixed(2).replace(/\.?0+$/, "") : fmt(n);
@@ -892,13 +892,9 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
       function message(t) {
         $("notice").textContent = t;
         $("notice").classList.add("show");
+        clearTimeout(message.timer); message.timer = setTimeout(() => $("notice").classList.remove("show"), 4000);
       }
-      function batteryCapacity() {
-        return state.batteryBase * milestoneGrowth(state.batteryLevels[2], 1.5);
-      }
-      function batteryRate() {
-        return (state.batteryBase / 20) * milestoneGrowth(state.batteryLevels[1], 1.4);
-      }
+      function batteryCapacity(level = state.batteryLevels[2]) { return state.batteryBase * milestoneGrowth(level, 1.5); } function batteryRate(level = state.batteryLevels[1]) { return (state.batteryBase / 20) * milestoneGrowth(level, 1.4); }
       function initBattery() {
         if (state.scooter !== true) return;
         if (
@@ -971,7 +967,7 @@ const stockCarSpec = carSpec; function carTuneLevel(i) { const n = Array.isArray
       }
 function baseRouteSpeed() { return 1 + ([100,500,1000,2000,3000,5000,7500,10000,15000,21097,25000,42195,50000,75000,100000,150000,250000,500000,750000,1000000,2000000,3000000,5000000,10000000].filter(d => state.distance >= d).length + Math.min(6, Math.max(0, state.awarded || 0))) * 0.01; } function routeCoins() { return 1; }
 let doubleTestSpeed = false;
-function routeSpeed() { return baseRouteSpeed() * (doubleTestSpeed ? 2 : 1); }
+function routeSpeed() { return baseRouteSpeed() * (DEVELOPMENT_BUILD && doubleTestSpeed ? 2 : 1); }
 
       if (state.scooter === true) initBattery();
       let lastTick = Date.now(),
@@ -1031,7 +1027,7 @@ pace = function() {
 };
       if (away >= 2) {
     const earned = boostTravel(away, state.last) * routeSpeed(), coinsEarned = earned * routeCoins() * (1 + 0.25 * (Number(state.prestige) || 0));
-    window.strideRecap = { away, elapsed: Math.max(0, (lastTick - state.last) / 1000), earned , coinsEarned};
+    window.strideRecap = { away, elapsed: Math.max(0, (lastTick - state.last) / 1000), earned , coinsEarned, beforeCoins: state.coins};
         state.coins += coinsEarned;
         state.distance += earned;
         message(
@@ -1050,6 +1046,7 @@ pace = function() {
     function weatherFactor(ms) { if (earlySpeed() && ["train","jet","rocket","spacecraft"].includes(state.earlyMode)) return 1; const weather = weatherAt(ms); const vehicle = state.car === true ? "car" : state.roadScooter === true ? "roadScooter" : state.scooter === true && !state.charging ? "scooter" : ""; if (vehicle) { const gear = (state.vehicleWeather || {})[vehicle] || {}; return weather === "rain" ? (gear.rain ? 0.95 : 0.75) : weather === "snow" ? (gear.snow ? 0.9 : 0.6) : 1; } return weather === "rain" ? (state.rainJacket === true ? 0.95 : 0.75) : weather === "snow" ? (state.winterCoat === true ? 0.9 : 0.6) : 1; }
     function weatherTravel(seconds, start) { let end = start + seconds * 1000, meters = 0; while (start < end) { let next = Math.min(end, (Math.floor(start / 90000) + 1) * 90000); if (state.scooter === true && state.car !== true && state.roadScooter !== true) { initBattery(); let phase = state.charging ? (batteryCapacity() - state.battery) / batteryRate() : state.battery / scooterPace(); if (phase <= 0.001) { state.battery = state.charging ? batteryCapacity() : 0; state.charging = !state.charging; phase = state.charging ? (batteryCapacity() - state.battery) / batteryRate() : state.battery / scooterPace(); } if (phase > 0.001) next = Math.min(next, start + phase * 1000); } const factor = weatherFactor(start); if (next <= start) break; meters += travel((next - start) / 1000) * factor; start = next; } return meters; }
     function boostMultiplier(now) { return (state.permanentBoost === true ? 2 : 1) * (Number(state.boostUntil) > now ? 2 : 1) * (Number(state.planeUntil) > now ? 2 : 1); }
+    function actualSpeed(now = Date.now()) { return Math.max(0, pace() * weatherFactor(now) * routeSpeed() * boostMultiplier(now)); }
     function boostTravel(seconds, start) {
       const end = start + seconds * 1000, ad = Number(state.boostUntil) || 0, plane = Number(state.planeUntil) || 0;
       let t = start, meters = 0;
@@ -1276,6 +1273,7 @@ e.nextElementSibling.nextElementSibling.setAttribute("stroke-width", "0.7");
                 : "Next: " + shoeName(t + 1) + " at Lv " + (t + 1) * 10) +
       " · Shoe speed increases with each level.";
       }
+      const gainText = n => n > 0 && n < 0.001 ? n.toPrecision(2) : n.toFixed(3);
       function render() {
         $("foot-speed").textContent = "Foot speed: " + fixed(runningPace()) + " m/s";
         renderShoes();
@@ -1301,7 +1299,7 @@ e.nextElementSibling.nextElementSibling.setAttribute("stroke-width", "0.7");
         $("next").textContent = fixed(next[1]) + " m/s";
         $("fill").style.width = pct + "%";
         $("progress").setAttribute("aria-valuenow", Math.round(pct));
-        $("coins").textContent = unlimitedTestCoins ? "Unlimited" : fmt(state.coins);
+        $("coins").textContent = DEVELOPMENT_BUILD && unlimitedTestCoins ? "Unlimited" : fmt(state.coins);
         $("distance").textContent =
           state.distance < 1000
             ? fmt(state.distance) + " m"
@@ -1335,7 +1333,7 @@ e.nextElementSibling.nextElementSibling.setAttribute("stroke-width", "0.7");
             "</strong><small>Lv " +
             state.levels[i] +
         (max ? "" : " · Buy " + q.count + " · +") +
-           (max ? "" : bulkGain(i, q.count).toFixed(6) + " m/s") +
+           (max ? "" : gainText(bulkGain(i, q.count)) + " m/s") +
             '</small></span><span class="price">' +
         (max ? "MAX" : q.count ? fmt(c) : "Next: " + fmt(cost(i))) +
             "<small>" +
@@ -1447,7 +1445,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
           spendableCoins() >= scooterCost
         ) {
           spendCoins(scooterCost);
-          vehicleOwned().scooter = true; state.scooter = true;
+          vehicleOwned().scooter = true;
           initBattery();
           reward();
           save();
@@ -1489,7 +1487,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
       }
       batteryButtons.forEach((b, i) =>
         b.addEventListener("click", () => {
-        advance(); const q = batteryBundle(i); if (state.scooter === true && q.count > 0 && spendableCoins() >= q.total) { spendCoins(q.total); state.batteryLevels[i] += q.count; reward(); save(); }
+        advance(); const q = batteryBundle(i); if (window.inspectedVehicle === "scooter" && vehicleOwned().scooter && b.dataset.quote === JSON.stringify([state.batteryLevels[i], q.count, q.total]) && q.count > 0 && spendableCoins() >= q.total) { spendCoins(q.total); state.batteryLevels[i] += q.count; reward(); message(batteryNames[i] + " Lv " + state.batteryLevels[i] + " · -" + fmt(q.total) + " StrideCoin"); window.batteryReceipt = $("notice").textContent; window.batteryReceiptUntil = Date.now() + 5000; save(); }
                   render();
         }),
       );
@@ -1598,7 +1596,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         roadArt.style.cssText = "position:absolute;z-index:2;width:160px;height:160px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
         roadArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="fuel-pump"><rect x="4" y="93" width="18" height="32" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="7" y="97" width="12" height="8" rx="1" fill="#79c7b4" stroke-width="1"/><path d="M22 101 Q28 101 28 111 L28 119" fill="none" stroke-width="2"/></g><circle cx="44" cy="132" r="12" fill="#173e3d"/><circle cx="120" cy="132" r="12" fill="#173e3d"/><circle cx="44" cy="132" r="5" fill="#dbe5d5"/><circle cx="120" cy="132" r="5" fill="#dbe5d5"/><path d="M30 114 Q30 95 48 93 H67 Q76 93 78 110 H103 L110 83 Q113 75 122 77 Q131 78 132 87 V116 Q132 124 122 126 H44 Q31 126 30 114 Z" fill="#79c7b4" stroke-width="3"/><path d="M37 109 Q40 99 53 99 H66 Q70 99 72 106 L73 120 H43 Q37 119 37 109 Z" fill="#a8e2d4" stroke-width="2"/><path d="M48 92 H72" stroke-width="6"/><path d="M111 77 L108 64 H101" fill="none" stroke-width="4"/><circle cx="129" cy="85" r="4" fill="#fff6c9" stroke-width="2"/><circle cx="65" cy="44" r="12" fill="#fff6d9" stroke-width="3"/><path d="M54 42 Q56 29 66 30 Q75 30 77 40 Z" fill="#f6a34c" stroke-width="2"/><path d="M65 58 L63 83 M65 64 L83 73 L104 67 M63 83 L81 94 L93 110 L101 110" fill="none" stroke-width="6"/></g>';
         scene.appendChild(roadArt);
-        roadButton.addEventListener("click", () => { advance(); const owned = vehicleOwned(); if (owned.scooter && !owned.roadScooter && spendableCoins() >= roadCost) { spendCoins(roadCost); owned.roadScooter = true; state.scooter = false; state.roadScooter = true; state.car = false; state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
+        roadButton.addEventListener("click", () => { advance(); const owned = vehicleOwned(); if (owned.scooter && !owned.roadScooter && spendableCoins() >= roadCost) { spendCoins(roadCost); owned.roadScooter = true;  state.roadPhase = 0; state.roadFueling = false; reward(); save(); render(); } });
         const electricRender = render;
         render = function() {
         electricRender();
@@ -1630,7 +1628,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         carArt.style.cssText = "position:absolute;z-index:2;width:200px;height:140px;left:50%;bottom:27px;transform:translateX(-50%);display:none;overflow:visible";
         carArt.innerHTML = '<g stroke="#173e3d" stroke-linecap="round" stroke-linejoin="round"><g class="car-pump"><rect x="2" y="64" width="20" height="48" rx="3" fill="#fff6d9" stroke-width="2"/><rect x="6" y="69" width="12" height="9" fill="#79c7b4"/><path d="M22 72 Q29 72 28 85 L26 95" fill="none" stroke-width="2"/></g><path d="M36 96 L42 80 L65 76 L82 53 L126 52 L146 76 L175 80 Q185 82 187 93 L187 108 L36 108 Z" fill="#ba7659" stroke-width="3"/><path d="M69 76 L84 57 L105 57 L105 76 Z M110 57 L124 57 L141 76 L110 76 Z" fill="#c3dfd2" stroke-width="2"/><circle cx="96" cy="65" r="6" fill="#fff6d9" stroke-width="2"/><path d="M96 71 L99 76 M99 74 L106 72 M130 58 L126 64 L131 67 L127 72" fill="none" stroke-width="2"/><path d="M109 79 L109 103 M114 82 L122 82 M40 97 L52 97 M177 89 L185 90" fill="none" stroke-width="2"/><path d="M48 85 l9 -3 l5 4 l-3 4 l-10 1 Z M134 91 l8 -3 l7 3 l-3 5 l-10 -1 Z" fill="#8b4f3d" stroke="none"/><path d="M72 95 l9 2 M74 99 l5 1 M154 83 l7 2" stroke="#e3a883" stroke-width="2"/><circle cx="63" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="156" cy="109" r="12" fill="#273c3a" stroke-width="3"/><circle cx="63" cy="109" r="5" fill="#c4bfa5"/><circle cx="156" cy="109" r="5" fill="#8f9d91"/><path d="M33 105 L40 105 M184 105 L192 105" stroke="#697f76" stroke-width="4"/></g>';
         scene.appendChild(carArt);
-        carButton.addEventListener("click", () => { advance(); const owned = vehicleOwned(); if (owned.roadScooter && !owned.car && spendableCoins() >= carCost) { spendCoins(carCost); owned.car = true; state.scooter = false; state.roadScooter = false; state.car = true; state.carPhase = 0; state.carFueling = false; reward(); save(); render(); } });
+        carButton.addEventListener("click", () => { advance(); const owned = vehicleOwned(); if (owned.roadScooter && !owned.car && spendableCoins() >= carCost) { spendCoins(carCost); owned.car = true;  state.carPhase = 0; state.carFueling = false; reward(); save(); render(); } });
         const roadRender = render;
         render = function() {
         roadRender();
@@ -1653,7 +1651,7 @@ shoeName(Math.min(100, state.levels[0] + Math.max(1, bundle(0).count))) +
         };
 const carOffers = [{name:"Mid-range Sedan",speed:60,drive:240,cost:1e8}, {name:"High-end Car",speed:80,drive:300,cost:3e8}, {name:"Race Car",speed:100,drive:360,cost:1e9}];
 const nextCarButton = document.createElement("button"); nextCarButton.type = "button"; nextCarButton.className = "upgrade"; carButton.after(nextCarButton);
-nextCarButton.addEventListener("click", () => { advance(); const level = Number.isInteger(state.carTier) ? state.carTier : 0, offer = carOffers[level]; if (state.car === true && offer && spendableCoins() >= offer.cost) { spendCoins(offer.cost); state.carTier = level + 1; state.carPhase = 0; state.carFueling = false; reward(); save(); } render(); });
+nextCarButton.addEventListener("click", () => { advance(); const level = Number.isInteger(state.carTier) ? state.carTier : 0, offer = carOffers[level]; if (window.inspectedVehicle === "car" && vehicleOwned().car && offer && nextCarButton.dataset.quote === JSON.stringify([level, offer.cost, 1]) && spendableCoins() >= offer.cost) { spendCoins(offer.cost); state.carTier = level + 1; state.carPhase = 0; state.carFueling = false; reward(); save(); } render(); });
 const tierArt = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tierArt.setAttribute("viewBox", "0 0 200 140"); tierArt.setAttribute("aria-hidden", "true"); tierArt.style.cssText = carArt.style.cssText; scene.appendChild(tierArt);
 const pumpMarkup = carArt.querySelector(".car-pump").outerHTML;
 let drawnCarTier = 0;
@@ -1684,6 +1682,7 @@ render = function() {
         const boostActive = () => boostMultiplier(Date.now()) > 1;
               const boostRenderBase = render;
               render = function () { boostRenderBase(); const on = boostActive(); $("boost-status").textContent = on ? boostMultiplier(Date.now()) + "x active" : "Not active"; if (on) { $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now())); if (!state.roadScooter && !(state.scooter && !state.charging)) $("pace").textContent = paceLabel(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now())); if (state.roadScooter && state.roadFueling) $("next").textContent = fixed(60) + " m/s"; } boostAd.hidden = false; boostBuy.hidden = state.permanentBoost === true; boostAd.disabled = boostBusy || Number(state.boostUntil) > Date.now() || typeof boostBridge?.showRewardedAd !== "function"; boostBuy.disabled = boostBusy || !boostPrice || typeof boostBridge?.purchasePermanentBoost !== "function"; boostRestore.disabled = boostBusy || typeof boostBridge?.restorePermanentBoost !== "function"; boostBuy.textContent = boostPrice ? "Unlock forever · " + boostPrice : "Unlock forever · $5"; };
+const releaseBoostRender = render; render = function(...args) { releaseBoostRender(...args); if (DEVELOPMENT_BUILD) return; const canAd = typeof boostBridge?.showRewardedAd === "function", canBuy = !!boostPrice && typeof boostBridge?.purchasePermanentBoost === "function", canRestore = typeof boostBridge?.restorePermanentBoost === "function"; boostAd.hidden = !canAd; boostBuy.hidden = state.permanentBoost || !canBuy; boostRestore.hidden = !canRestore; boostMessage.style.display = boostBridge ? "" : "none"; $("boost-card").style.display = canAd || canBuy || canRestore || boostActive() ? "" : "none"; };
               function applyBoostPurchase(result) { if (!result || result.verified !== true || typeof result.owned !== "boolean") return false; advance(); state.permanentBoost = result.owned;  save(); return true; }
               async function restoreBoost() { if (typeof boostBridge?.restorePermanentBoost !== "function") return "Purchase restore unavailable."; try { const result = await boostBridge.restorePermanentBoost(); return applyBoostPurchase(result) ? (result.owned ? "Purchase restored." : "No purchase found.") : "Could not verify purchase."; } catch (e) { return "Could not restore purchase."; } }
               if (!boostBridge) boostMessage.textContent = "Android rewarded ads and Play Billing are not set up yet.";
@@ -1741,7 +1740,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
 <style>
 .hint, .stat-sub, .section-head p, .info small, .foot { font-size: 14px; line-height: 1.45; }
 .insight { color: #34564f; font-size: 14px; line-height: 1.45; margin: 6px 0 12px; }
-.upgrade-insight { display:none; }
+.upgrade-insight { display:block; margin:0 8px 8px; padding:6px 8px; font-size:13px; line-height:1.35; border-radius:8px; } body.dark-mode #shop .upgrade-insight { color:#eef7ef; background:#29423d; }
 .save-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .save-tools button { padding: 10px 14px; border: 1px solid #85c7ab; border-radius: 10px; background: #fffdf7; color: #173e3d; cursor: pointer; }
 .recap { background: #dce9df; border-radius: 12px; padding: 12px; margin: 12px 0; }
@@ -1752,7 +1751,7 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
   boost.before(shoe.previousElementSibling, shoe, shop);
   const note = (name) => { const p = document.createElement("p"); p.className = name; return p; };
   const rate = note("insight"), goal = note("insight"), weather = note("insight"), billing = note("insight");
-  document.querySelector(".stats").after(rate);
+  document.querySelector(".stats").after(rate); rate.id = "income-rate";
   $("progress").after(goal);
   $("weather-impact").after(weather);
   boost.append(billing);
@@ -1769,7 +1768,8 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
   }
   if (window.strideRecap) {
     const r = window.strideRecap, recap = note("recap");
-    recap.textContent = "Welcome back! Away " + duration(r.elapsed) + "; counted " + duration(r.away) + " (8h cap). Earned " + fmt(r.coinsEarned) + " StrideCoin and covered " + fmt(r.earned) + " m.";
+    const recapTime = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60; return (h ? h + "h " : "") + (m ? m + "m " : "") + sec + "s"; };
+    recap.textContent = "Welcome back! Away " + recapTime(r.elapsed) + "; credited " + recapTime(r.away) + (r.elapsed > LIMIT ? " (8h limit)" : "") + ". Earned " + fmt(r.coinsEarned) + " StrideCoin and covered " + fmt(r.earned) + " m.";
     rate.after(recap);
   }
   billing.textContent = "Estimates use current weather and boost. Vehicle phases and weather can change income.";
@@ -1790,12 +1790,13 @@ $(id+"-price").textContent = state[key] === true ? "Owned" : fmt(cost) + " Strid
     if (bonus > 0 && Number.isFinite(state.coins + bonus)) { state.coins += bonus; message("Distance milestone reached! +" + fmt(bonus) + " StrideCoin."); save(); }
     goal.textContent = state.distanceGoal >= 300 ? "Distance milestones complete!" : "Next distance goal: " + fmt(target(state.distanceGoal)) + " m - reward " + fmt(target(state.distanceGoal) * 0.1) + " StrideCoin.";
     const next = (Math.floor(now / 90000) + 1) * 90000;
-    weather.textContent = "Next weather: " + weatherAt(next) + " in " + duration((next - now) / 1000) + ". Rain slows pace and StrideCoin by 25% (5% with jacket); snow by 40% (10% with coat).";
+weather.textContent = "Current weather: " + weatherAt(now) + (factor === 1 ? " · no slowdown" : " · " + Math.round((1 - factor) * 100) + "% slowdown") + ".";
+    const best = Math.min(...details.map((_, j) => state.levels[j] >= (j === 0 ? 100 : 500) || gain(j) <= 0 ? Infinity : cost(j) / gain(j)));
     details.forEach((p, i) => {
-      if (state.levels[i] >= 500) { p.textContent = "Maximum level"; return; }
+      if (state.levels[i] >= (i === 0 ? 100 : 500)) { p.textContent = "Maximum level"; return; }
       const c = cost(i), g = gain(i) * factor * mult * routeSpeed() * routeCoins() * (1 + 0.25 * (Number(state.prestige) || 0));
       const eta = c <= spendableCoins() ? "ready" : income > 0 ? duration((c - spendableCoins()) / income) : "waiting for movement";
-      p.textContent = "Afford: " + eta + " | +" + fixed(g) + " StrideCoin/s while running | running payback: " + duration(c / g);
+      p.textContent = (Number.isFinite(best) && c / gain(i) <= best ? "Best-value foot level · " : "Next foot level · ") + "Afford: " + eta + " | +" + fixed(g) + " StrideCoin/s while running | running payback: " + duration(c / g);
     });
   }
   updateInsights(); setInterval(updateInsights, 250);
@@ -1956,6 +1957,16 @@ grid.insertAdjacentHTML("beforebegin","<h3>Distance</h3>");
 grid.insertAdjacentHTML("afterend",'<h3>Speed</h3><div class="medal-grid speed-medals"></div>');
 const speedGrid = panel.querySelector(".speed-medals");
 const speedMedals = [["&#127939;","First Jog",2.5],["&#128095;","Fast Feet",4],["&#128168;","Sprinter",7],["&#128293;","Blazing Pace",20],["&#9889;","Speed Demon",40],["&#128640;","Warp Rider",80]];
+const nextMedal = document.createElement("p"); nextMedal.className = "medal-detail"; detail.before(nextMedal);
+function updateNextMedal() {
+  const d = Math.max(0, Number(state.distance) || 0), s = runningPace();
+  const choices = medals.filter(m => d < m[2]).map(m => ({ ratio: d / m[2], text: m[1] + " · " + Math.floor(d).toLocaleString("en-US") + " / " + m[2].toLocaleString("en-US") + " m total · About " + Math.ceil(m[2] - d).toLocaleString("en-US") + " m left" }));
+  speedMedals.forEach((m,i) => { if (!(state.awarded > i)) choices.push({ ratio:Math.min(1,s / m[2]), text:m[1] + " · Reach " + m[2] + " m/s base pace · " + Number(s.toPrecision(4)) + " / " + m[2] + " m/s" + (s >= m[2] ? " · Reach it on foot" : "") }); });
+  choices.sort((a,b) => b.ratio - a.ratio); nextMedal.textContent = choices.length ? "Closest: " + choices[0].text + " · +1% permanent speed" : "Collection complete · " + (medals.length + speedMedals.length) + " achievements";
+  window.strideNearest = choices[0] || null;
+  }
+const previousNextMedalRender = render; render = (...args) => { previousNextMedalRender(...args); updateNextMedal(); }; render();
+
 const popupStyle = document.createElement("style");
 popupStyle.textContent = ".achievement-popup{position:fixed;z-index:1000;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:#f8f3ed;color:#173e3d;border:2px solid #71a97c;border-radius:18px;padding:16px;box-shadow:0 8px 30px #173e3d55;text-align:center}.achievement-popup[hidden]{display:none}.achievement-popup small,.achievement-popup strong{display:block}.achievement-popup small{font-weight:800;letter-spacing:.08em;color:#43836e}.achievement-popup strong{font-size:20px}.achievement-popup p{margin:6px 0 12px}.achievement-popup .popup-icon{font-size:32px}.achievement-popup button{background:#285c50;color:white;border:0;border-radius:12px;padding:10px 22px;font:inherit;font-weight:700;cursor:pointer}body.dark-mode .achievement-popup{background:#263d32;;color:#eef7ef;border-color:#90c69b}body.dark-mode .achievement-popup small{color:#add8bf}";
 document.head.append(popupStyle);
@@ -1995,11 +2006,20 @@ speedGrid.append(b);
 speedGrid.addEventListener("click", () => detail.scrollIntoView({block:"nearest"}));
 function updateSpeedMedals() { [...speedGrid.children].forEach((b,i) => { const ok = state.awarded > i, old = b.classList.contains("earned"); b.classList.toggle("earned",ok); b.querySelector("small").textContent = ok ? "Unlocked" : "Locked"; if (old !== ok && detail.textContent.startsWith(speedMedals[i][1] + ": Reach ")) b.onclick(); }); }
 updateSpeedMedals(); setInterval(updateSpeedMedals,1000);
+const achievementProgress = [];
+[...grid.children].forEach(b => { const m = medals[Number(b.dataset.medalIndex)]; achievementProgress.push({b, goal:m[2], name:m[1], current:() => Number(state.distance) || 0}); });
+[...speedGrid.children].forEach((b,i) => achievementProgress.push({b, goal:speedMedals[i][2], name:speedMedals[i][1], current:() => runningPace(), speed:true}));
+achievementProgress.forEach(r => { r.bar = document.createElement("progress"); r.bar.max = 100; r.bar.style.cssText = "width:80%;height:7px;accent-color:#42855c"; r.bar.setAttribute("aria-label", r.name + " progress"); r.label = document.createElement("small"); r.b.append(r.bar, r.label); });
+function updateAchievementProgress() { achievementProgress.forEach(r => { const pct = Math.floor(Math.max(0, Math.min(100, 100 * r.current() / r.goal))); const earned = r.b.classList.contains("earned"); r.bar.value = pct; r.bar.hidden = r.label.hidden = earned; r.label.textContent = pct + "%" + (r.speed && pct === 100 && !earned ? " · use foot to unlock" : ""); }); }
+updateAchievementProgress(); setInterval(updateAchievementProgress, 1000);
 
 
 nav.querySelector('[data-target="run"]').textContent = "Move";
 document.body.append(nav);
 function show(page) {
+  document.body.dataset.page = page;
+  document.querySelector(".stats .stat.coins").hidden = page === "shop";
+  document.querySelector(".stats").style.gridTemplateColumns = page === "shop" ? "1fr" : "";
 main.querySelectorAll(":scope > [data-page]").forEach(el => { el.hidden = el.dataset.page !== page; });
 nav.querySelectorAll("button").forEach(b => { if (b.dataset.target === page) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
@@ -2060,7 +2080,7 @@ document.getElementById("rain-gear").closest("section").classList.add("weather-g
 .tow { position:relative; margin-left:14px; padding:4px 9px; background:#fff6d9; border:1px solid #173e3d; border-radius:3px; }
 .tow:before { content:""; position:absolute; right:100%; top:50%; width:14px; border-top:1px solid #173e3d; }
 .bird-pass, .car-pass { position:absolute; left:100%; z-index:5; pointer-events:none; font-size:22px; animation:scene-pass 70s linear infinite; }
-.bird-pass { top:25%; display:none; } .scene[data-weather="clear"] .bird-pass { display:block; }
+.bird-pass { top:25%; z-index:1; display:none; } .scene[data-weather="clear"] .bird-pass { display:block; }
 .car-pass { bottom:10%; animation-duration:90s; animation-delay:20s; }
 .car-pass { width:110px; height:47px; bottom:19%; z-index:1; animation-name:car-cross; }
 .car-pass svg { display:block; width:100%; height:100%; }
@@ -2147,8 +2167,8 @@ if (next) sleeve.lastElementChild.setAttribute("stroke", next === "rain" ? "#ffd
   const boostClock = document.createElement("div");
   boostClock.style.cssText = "position:absolute;top:42px;right:8px;z-index:20;padding:6px 10px;border-radius:12px;background:#173e3d;color:white;font-weight:700;font-size:13px";
   scene.append(boostClock);
-  function updateClock() { const now = Date.now(), parts = []; for (const [label, until] of [["Plane 2X", state.planeUntil], ["Ad 2X", state.boostUntil]]) { const seconds = Math.max(0, Math.ceil((Number(until) - now) / 1000)); if (seconds > 0) parts.push(label + " " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")); } boostClock.hidden = !parts.length; boostClock.textContent = parts.join(" | "); }
-  updateClock(); setInterval(updateClock, 1000);
+  function updateClock() { const now = Date.now(), plane = Number(state.planeUntil) || 0, ad = Number(state.boostUntil) || 0, active = [plane, ad].filter(t => t > now); boostClock.hidden = !active.length; if (!active.length) return; const seconds = Math.ceil((Math.min(...active) - now) / 1000); boostClock.textContent = (2 ** active.length) + "x speed · " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"); boostClock.title = (plane > now ? "Plane" : "") + (plane > now && ad > now ? " + " : "") + (ad > now ? "Ad" : "") + " boost - next change"; }
+  const clockRender = render; render = function(...args) { clockRender(...args); updateClock(); }; updateClock(); setInterval(updateClock, 1000);
   function schedule() { setTimeout(show, 180000 + Math.random() * 180000); }
   function show() {
     if (document.hidden || !scene.getClientRects().length) { setTimeout(show, 30000); return; }
@@ -2177,11 +2197,11 @@ if (next) sleeve.lastElementChild.setAttribute("stroke", next === "rain" ? "#ffd
 <script>
 (() => {
   const panel = document.createElement("section");
-  panel.className = "endurance-card";
+  panel.className = "endurance-card"; panel.dataset.page = "run";
   panel.innerHTML = '<div class="endurance-head"><span>Endurance</span><span class="endurance-value"></span></div><div class="endurance-track" role="progressbar" aria-label="Endurance" aria-valuemin="0" aria-valuemax="100"><span></span></div><small></small>';
   document.querySelector(".pace-card").after(panel);
   const track = panel.querySelector(".endurance-track");
-  function updateEndurance() { panel.hidden = !!earlySpeed() || state.car === true || state.roadScooter === true || (state.scooter === true && !state.charging);
+  function updateEndurance() { panel.hidden = !!earlySpeed() || state.car === true || state.roadScooter === true || (state.scooter === true && !state.charging); panel.hidden ||= document.querySelector('.game-nav button[data-target="run"]').getAttribute("aria-current") !== "page";
     const cap = enduranceCap(), energy = Number(state.endurance);
     const pct = Number.isFinite(energy) ? Math.max(0, Math.min(100, Math.round(energy / cap * 100))) : 100;
     track.setAttribute("aria-valuenow", pct);
@@ -2219,7 +2239,7 @@ card.hidden = true;
 card.innerHTML = '<span class="silhouette" aria-hidden="true"></span><div><strong>Next vehicle</strong><small></small></div>';
 function updateLockedVehicle() {
 const tier = Number.isInteger(state.carTier) ? state.carTier : 0;
-const target = state.scooter !== true ? scooterButton : state.roadScooter !== true ? roadButton : state.car !== true ? carButton : carOffers[tier] ? nextCarButton : null;
+const target = !vehicleOwned().scooter ? scooterButton : !vehicleOwned().roadScooter ? roadButton : !vehicleOwned().car ? carButton : carOffers[tier] ? nextCarButton : null;
 if (!target || !target.disabled) { card.hidden = true; return; }
 target.style.display = "none";
 target.after(card);
@@ -2241,11 +2261,11 @@ render();
 const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car. Gains taper between milestones and double at levels 10, 25, 50, and 100.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
 const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["Base gain: +0.1% stock speed", "Base gain: +20% driving time"], tuneCosts = [3000000, 5000000];
 function tuneBundle(i) { const level = carTuneLevel(i), target = Math.max(0, Math.min(100 - level, buyChoice.value === "Max" ? 100 : Number(buyChoice.value))); let count = 0, total = 0; while (count < target) { const next = tuneCosts[i] * 2 ** (level + count); if (buyChoice.value === "Max" && total + next > spendableCoins()) break; total += next; count++; } return count === 0 && target > 0 ? {count: 1, total: tuneCosts[i] * 2 ** level} : {count, total}; }
-tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const q = tuneBundle(i), before = carSpec(); if (state.car !== true || !q.count || spendableCoins() < q.total) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; spendCoins(q.total); state.carTuning[i] += q.count; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
+tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const q = tuneBundle(i), before = carSpec(); if (window.inspectedVehicle !== "car" || !vehicleOwned().car || button.dataset.quote !== JSON.stringify([carTuneLevel(i), q.count, q.total]) || !q.count || spendableCoins() < q.total) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; spendCoins(q.total); state.carTuning[i] += q.count; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
 function updateGarage() {
-garage.hidden = state.car !== true;
+garage.hidden = !(window.inspectedVehicle === "car" && vehicleOwned().car);
 tuneButtons.forEach((b, i) => {
-const level = carTuneLevel(i), q = tuneBundle(i), cost = q.total;
+const level = carTuneLevel(i), q = tuneBundle(i), cost = q.total; b.dataset.quote = JSON.stringify([level, q.count, q.total]);
 b.disabled = level >= 100 || spendableCoins() < cost;
 b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + (level >= 100 ? "Max level" : "Gain: +" + fixed((upgradeUnits(level + q.count) - upgradeUnits(level)) * (i === 0 ? 0.1 : 20)) + "% " + (i === 0 ? "stock speed" : "driving time")) + '</small></span><b>' + (level >= 100 ? 'MAX' : String("Buy ") + q.count + " · " + fmt(cost) + " StrideCoin") + '</b>';
 });
@@ -2386,8 +2406,9 @@ testCoinsToggle.addEventListener("change", () => { advance(); unlimitedTestCoins
 panel.insertAdjacentHTML("beforeend", '<label><input type="checkbox" id="test-double-speed"><span><strong>2x movement speed (testing)</strong><br><small>Doubles distance and coin rate; timers stay unchanged. Off on reload.</small></span></label>');
 const testSpeedToggle = panel.querySelector("#test-double-speed");
 testSpeedToggle.addEventListener("change", () => { advance(); doubleTestSpeed = testSpeedToggle.checked; render(); });
+if (!DEVELOPMENT_BUILD) { testCoinsToggle.closest("label").style.display = "none"; testSpeedToggle.closest("label").style.display = "none"; }
 const testSpeedRender = render;
-render = function() { testSpeedRender(); if (doubleTestSpeed) $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now()) * 2); };
+render = function() { testSpeedRender(); if (DEVELOPMENT_BUILD && doubleTestSpeed) $("speed").textContent = fixed(pace() * weatherFactor(Date.now()) * boostMultiplier(Date.now()) * 2); };
 
 let opts = { scenery:true, speed:true };
 try {
@@ -2787,7 +2808,7 @@ function trafficFrame(now) {
 car.style.opacity = "0"; requestAnimationFrame(trafficFrame);
 })();
 </script>
-<style>body.dark-mode .vehicle-weather { color:#eef7ef; } body.dark-mode .vehicle-weather .hint { color:#d3ebdf; } body.dark-mode .vehicle-weather .upgrade { background:#29423d; color:#eef7ef; border-color:#5b7b6e; }</style><script>(() => { const panel = document.createElement("section"); panel.className = "vehicle-weather"; panel.setAttribute("aria-label", "Vehicle weather upgrades"); panel.innerHTML = '<div class="section-head"><h2>Vehicle weather upgrades</h2><p>Protection applies automatically while riding.</p></div><p class="hint">Rain penalty: 25% to 5%. Snow penalty: 40% to 10%.</p><div class="shop"></div>'; document.querySelector('section[aria-label="Weather clothing shop"]').after(panel); const shop = panel.querySelector(".shop"); const items = [["scooter","Electric scooter","rain","Rain treads",100000],["scooter","Electric scooter","snow","Snow tires & de-icing",250000],["roadScooter","Road scooter","rain","Rain treads",600000],["roadScooter","Road scooter","snow","Snow tires & de-icing",1500000],["car","Car","rain","Rain tires",1000000],["car","Car","snow","Snow tires & de-icing",2500000]]; const buttons = items.map(([vehicle,label,kind,name,cost]) => { const b = document.createElement("button"); b.type = "button"; b.className = "upgrade"; b.style.justifyContent = "space-between"; b.innerHTML = '<span><strong></strong><br><small></small></span><span></span>'; b.querySelector("strong").textContent = label + ": " + name; b.querySelector("small").textContent = kind === "rain" ? "Rain penalty: 25% to 5%" : "Snow penalty: 40% to 10%"; b.addEventListener("click", () => { advance(); if (!vehicleOwned()[vehicle] || (state.vehicleWeather && state.vehicleWeather[vehicle] && state.vehicleWeather[vehicle][kind]) || spendableCoins() < cost) { render(); return; } if (!state.vehicleWeather || typeof state.vehicleWeather !== "object") state.vehicleWeather = {}; if (!state.vehicleWeather[vehicle] || typeof state.vehicleWeather[vehicle] !== "object") state.vehicleWeather[vehicle] = {}; spendCoins(cost); state.vehicleWeather[vehicle][kind] = true; save(); render(); }); shop.appendChild(b); return b; }); function updateVehicleWeather() { const owned = vehicleOwned(); panel.style.display = items.some(([v]) => owned[v]) ? "" : "none"; items.forEach(([vehicle,label,kind,name,cost],i) => { const b = buttons[i], bought = !!(state.vehicleWeather && state.vehicleWeather[vehicle] && state.vehicleWeather[vehicle][kind]); b.style.display = owned[vehicle] ? "" : "none"; b.disabled = bought || spendableCoins() < cost; b.lastElementChild.textContent = bought ? "Owned" : fmt(cost) + " StrideCoin"; }); } const previousRender = render; render = function() { previousRender(); updateVehicleWeather(); }; render(); })();</script><style>.travel-controls{margin:14px 0;padding:16px;border-radius:20px;background:#d6e5db;color:#173e3d}.travel-controls h2{margin:0 0 5px;font-size:18px}.travel-controls p{margin:0 0 10px;font-size:12px}.travel-choices,.skin-choices{display:flex;flex-wrap:wrap;gap:8px}.travel-choices button{padding:9px 12px;border:1px solid #779e8c;border-radius:12px;background:#f4f7f0;color:#173e3d;font-weight:700}.travel-choices button[aria-pressed=true]{background:#347d63;color:white}.skin-picker{margin:12px 0}.skin-picker strong{display:block;margin-bottom:8px}.skin-choices button{width:40px;height:40px;border:2px solid #173e3d;border-radius:50%;cursor:pointer}.skin-choices button[aria-pressed=true]{outline:3px solid #4e9679;outline-offset:2px}body.dark-mode .travel-controls{background:#29423d;color:#eef7ef}body.dark-mode .travel-choices button{background:#3b5a50;color:#eef7ef;border-color:#91b7a5}body.dark-mode .travel-choices button[aria-pressed=true]{background:#73b99a;color:#102c24}body.dark-mode .skin-choices button{border-color:#eef7ef}</style><script>(()=>{ const panel=document.createElement("section"); panel.className="travel-controls"; panel.setAttribute("aria-label","Travel type"); panel.innerHTML='<h2>Travel type</h2><p>Switch between your owned travel types.</p><div class="travel-choices"></div>'; document.getElementById("boost-card").before(panel); const modes=[["foot","On foot"],["skateboard","Skateboard"],["blades","Roller blades"],["bicycle","Bicycle"],["scooter","Electric scooter"],["roadScooter","Road scooter"],["car","Car"],["train","Bullet train"],["jet","Jet airplane"],["rocket","Rocket"],["spacecraft","Spacecraft"]]; const modeButtons=modes.map(([key,label])=>{const b=document.createElement("button"); b.type="button"; b.textContent=label; b.addEventListener("click",()=>{if(key!=="foot"&&!vehicleOwned()[key])return; advance(); state.earlyMode=["skateboard","blades","bicycle","train","jet","rocket","spacecraft"].includes(key)?key:null; state.scooter=key==="scooter"; state.roadScooter=key==="roadScooter"; state.car=key==="car"; save(); render();}); panel.querySelector(".travel-choices").appendChild(b); return b;}); const palette=[["Default","#fff6d9"],["Light","#f1c7a4"],["Medium light","#d99b72"],["Medium","#b57a58"],["Deep","#8b563c"],["Dark","#593629"]]; const settings=[...document.querySelectorAll("section")].find(s=>s.querySelector("h2")?.textContent.trim()==="Settings"); const picker=document.createElement("div"); picker.className="skin-picker"; picker.innerHTML='<strong>Skin tone</strong><div class="skin-choices" role="group" aria-label="Skin tone presets"></div>'; settings.querySelector("h2").after(picker); const skinButtons=palette.map(([label,color])=>{const b=document.createElement("button"); b.type="button"; b.setAttribute("aria-label",label); b.title=label; b.style.background=color; b.addEventListener("click",()=>{state.skinTone=color; save(); render();}); picker.querySelector(".skin-choices").appendChild(b); return b;}); const runnerHead=document.querySelector('svg.runner circle[cx="84"]'), runnerNose=document.querySelector('svg.runner path[d^="M99 39"]'); const heads=[runnerHead,scooterArt.querySelector('circle[cx="80"]'),roadArt.querySelector('circle[cx="65"]'),carArt.querySelector('circle[cx="96"]')]; const ns="http://www.w3.org/2000/svg"; function adorn(art,markup){const g=document.createElementNS(ns,"g"); g.innerHTML=markup; art.appendChild(g); return g;} const scooterFace=adorn(scooterArt,'<circle cx="88" cy="28" r="1.7" fill="#173e3d"/><path class="skin-nose" d="M93 31 L97 33 L93 35 Z" stroke="#173e3d" stroke-width="1.5" stroke-linejoin="round"/>'); const roadFace=adorn(roadArt,'<path d="M53 42 Q53 28 65 27 Q76 27 79 40 L75 41 Q65 37 53 42 Z" fill="#6aa99a" stroke="#173e3d" stroke-width="2" stroke-linejoin="round"/><path d="M56 42 L58 51 Q63 57 69 52" fill="none" stroke="#173e3d" stroke-width="1.5"/><circle cx="72" cy="43" r="1.5" fill="#173e3d"/><path class="skin-nose" d="M76 45 L79 47 L76 49 Z" stroke="#173e3d" stroke-width="1.3" stroke-linejoin="round"/>'); const carFace=adorn(carArt,'<circle cx="99" cy="63.5" r="1" fill="#173e3d"/><path class="skin-nose" d="M101 65 L103 66 L101 67 Z" stroke="#173e3d" stroke-width=".8" stroke-linejoin="round"/>'); function updateExtras(){const owned=vehicleOwned();(document.querySelector(".next-vehicle-locked")||{style:{}}).style.display=owned.scooter?"none":""; panel.style.display=modes.slice(1).some(([k])=>owned[k])?"":"none"; const active=earlySpeed()?state.earlyMode:state.car?"car":state.roadScooter?"roadScooter":state.scooter?"scooter":"foot"; modeButtons.forEach((b,i)=>{const k=modes[i][0]; b.style.display=k==="foot"||owned[k]?"":"none"; b.setAttribute("aria-pressed",String(k===active));}); const color=palette.some(p=>p[1]===state.skinTone)?state.skinTone:palette[0][1]; heads.forEach(h=>h.setAttribute("fill",color)); runnerNose.setAttribute("fill",color); [scooterFace,roadFace,carFace].forEach(g=>g.querySelector(".skin-nose").setAttribute("fill",color)); skinButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(palette[i][1]===color)));} const prior=render; render=function(){prior(); updateExtras();}; document.querySelectorAll(".travel-controls,.vehicle-weather").forEach(e=>{e.dataset.page="shop";e.hidden=document.getElementById("boost-card").hidden;});render(); })();</script><style>body.dark-mode .weather-gear{background:#29423d!important;color:#eef7ef}body.dark-mode .weather-gear::before{color:#b9d7c8}body.dark-mode .weather-gear .upgrade>span:last-child{color:#c9e4d6}</style><style>body.dark-mode #car-garage h2{color:#173e3d}</style><style>.travel-controls{margin:0 0 12px;padding:12px 14px;border:1px solid #b8d2c5;border-radius:16px;background:#e8f3eb}.travel-controls h2{margin:0 0 3px;font-size:16px}.travel-controls p{margin:0 0 8px;font-size:12px}.vehicle-weather{margin:18px 0;padding:16px;border:1px solid #a9cab8;border-radius:20px;background:linear-gradient(145deg,#e4f3e9,#f9f4df);box-shadow:0 8px 24px #173e3020}.vehicle-weather .section-head{display:block;padding:0;background:none}.vehicle-weather h2{margin:0 0 4px;font-size:19px}.vehicle-weather .hint{margin:10px 0;color:#426b5b;font-size:12px}.vehicle-weather .shop{display:grid;gap:8px}.vehicle-weather .upgrade{display:flex;width:100%;gap:12px;padding:12px 14px;border:1px solid #c4dacf;border-radius:14px;background:#fffdf7;color:#173e3d;text-align:left;box-shadow:0 2px 6px #173e3010}.vehicle-weather .upgrade strong{font-size:14px}.vehicle-weather .upgrade small{display:block;color:#527366;margin-top:3px}.vehicle-weather .upgrade>span:last-child{font-weight:700;font-size:12px;white-space:nowrap}.prestige-panel{margin:16px 0;padding:18px;border:1px solid #bbd0bf;border-radius:20px;background:linear-gradient(145deg,#e5f1e7,#f7efd8);color:#173e3d}.prestige-panel h2{margin:0 0 6px}.prestige-panel p{margin:6px 0;font-size:13px;line-height:1.4}.prestige-panel button{margin-top:8px;padding:10px 16px;border:0;border-radius:12px;background:#276557;color:white;font-weight:700}.prestige-panel button:disabled{opacity:.5}.dark-mode .travel-controls,.dark-mode .prestige-panel{background:#29423d;color:#eef7ef;border-color:#5b7b6e}.dark-mode .vehicle-weather{background:linear-gradient(145deg,#243d37,#334439);color:#eef7ef;border-color:#5b7b6e}.dark-mode .vehicle-weather .upgrade{background:#29423d;color:#eef7ef;border-color:#5b7b6e}.dark-mode .vehicle-weather .hint,.dark-mode .vehicle-weather .upgrade small{color:#d3ebdf}</style>
+<style>body.dark-mode .vehicle-weather { color:#eef7ef; } body.dark-mode .vehicle-weather .hint { color:#d3ebdf; } body.dark-mode .vehicle-weather .upgrade { background:#29423d; color:#eef7ef; border-color:#5b7b6e; }</style><script>(() => { const panel = document.createElement("section"); panel.className = "vehicle-weather"; panel.setAttribute("aria-label", "Vehicle weather upgrades"); panel.innerHTML = '<div class="section-head"><h2>Vehicle weather upgrades</h2><p>Protection applies automatically while riding.</p></div><p class="hint">Rain penalty: 25% to 5%. Snow penalty: 40% to 10%.</p><div class="shop"></div>'; document.querySelector('section[aria-label="Weather clothing shop"]').after(panel); const shop = panel.querySelector(".shop"); const items = [["scooter","Electric scooter","rain","Rain treads",100000],["scooter","Electric scooter","snow","Snow tires & de-icing",250000],["roadScooter","Road scooter","rain","Rain treads",600000],["roadScooter","Road scooter","snow","Snow tires & de-icing",1500000],["car","Car","rain","Rain tires",1000000],["car","Car","snow","Snow tires & de-icing",2500000]]; const buttons = items.map(([vehicle,label,kind,name,cost]) => { const b = document.createElement("button"); b.type = "button"; b.className = "upgrade"; b.style.justifyContent = "space-between"; b.innerHTML = '<span><strong></strong><br><small></small></span><span></span>'; b.querySelector("strong").textContent = label + ": " + name; b.querySelector("small").textContent = kind === "rain" ? "Rain penalty: 25% to 5%" : "Snow penalty: 40% to 10%"; b.addEventListener("click", () => { advance(); if (!vehicleOwned()[vehicle] || (state.vehicleWeather && state.vehicleWeather[vehicle] && state.vehicleWeather[vehicle][kind]) || spendableCoins() < cost) { render(); return; } if (!state.vehicleWeather || typeof state.vehicleWeather !== "object") state.vehicleWeather = {}; if (!state.vehicleWeather[vehicle] || typeof state.vehicleWeather[vehicle] !== "object") state.vehicleWeather[vehicle] = {}; spendCoins(cost); state.vehicleWeather[vehicle][kind] = true; save(); render(); }); shop.appendChild(b); return b; }); function updateVehicleWeather() { const owned = vehicleOwned(); panel.style.display = items.some(([v]) => owned[v]) ? "" : "none"; items.forEach(([vehicle,label,kind,name,cost],i) => { const b = buttons[i], bought = !!(state.vehicleWeather && state.vehicleWeather[vehicle] && state.vehicleWeather[vehicle][kind]); b.style.display = owned[vehicle] ? "" : "none"; b.disabled = bought || spendableCoins() < cost; b.lastElementChild.textContent = bought ? "Owned" : fmt(cost) + " StrideCoin"; }); } const previousRender = render; render = function() { previousRender(); updateVehicleWeather(); }; render(); })();</script><style>.travel-controls{margin:14px 0;padding:16px;border-radius:20px;background:#d6e5db;color:#173e3d}.travel-controls h2{margin:0 0 5px;font-size:18px}.travel-controls p{margin:0 0 10px;font-size:12px}.travel-choices,.skin-choices{display:flex;flex-wrap:wrap;gap:8px}.travel-choices button{padding:9px 12px;border:1px solid #779e8c;border-radius:12px;background:#f4f7f0;color:#173e3d;font-weight:700}.travel-choices button[aria-pressed=true]{background:#347d63;color:white}.skin-picker{margin:12px 0}.skin-picker strong{display:block;margin-bottom:8px}.skin-choices button{width:40px;height:40px;border:2px solid #173e3d;border-radius:50%;cursor:pointer}.skin-choices button[aria-pressed=true]{outline:3px solid #4e9679;outline-offset:2px}body.dark-mode .travel-controls{background:#29423d;color:#eef7ef}body.dark-mode .travel-choices button{background:#3b5a50;color:#eef7ef;border-color:#91b7a5}body.dark-mode .travel-choices button[aria-pressed=true]{background:#73b99a;color:#102c24}body.dark-mode .skin-choices button{border-color:#eef7ef}</style><script>(()=>{ const panel=document.createElement("section"); panel.className="travel-controls"; panel.setAttribute("aria-label","Travel type"); panel.innerHTML='<h2>Travel type</h2><p>Switch between your owned travel types.</p><div class="travel-choices"></div>'; document.getElementById("boost-card").before(panel); const modes=[["foot","On foot"],["skateboard","Skateboard"],["blades","Roller blades"],["bicycle","Bicycle"],["scooter","Electric scooter"],["roadScooter","Road scooter"],["car","Car"],["train","Bullet train"],["jet","Jet airplane"],["rocket","Rocket"],["spacecraft","Spacecraft"]]; const modeButtons=modes.map(([key,label])=>{const b=document.createElement("button"); b.type="button"; b.textContent=label; b.addEventListener("click",()=>{if(key!=="foot"&&!vehicleOwned()[key])return; advance(); state.earlyMode=["skateboard","blades","bicycle","train","jet","rocket","spacecraft"].includes(key)?key:null; state.scooter=key==="scooter"; state.roadScooter=key==="roadScooter"; state.car=key==="car"; save(); render();}); panel.querySelector(".travel-choices").appendChild(b); return b;}); const palette=[["Default","#fff6d9"],["Light","#f1c7a4"],["Medium light","#d99b72"],["Medium","#b57a58"],["Deep","#8b563c"],["Dark","#593629"]]; const settings=[...document.querySelectorAll("section")].find(s=>s.querySelector("h2")?.textContent.trim()==="Settings"); const picker=document.createElement("div"); picker.className="skin-picker"; picker.innerHTML='<strong>Skin tone</strong><div class="skin-choices" role="group" aria-label="Skin tone presets"></div>'; settings.querySelector("h2").after(picker); const skinButtons=palette.map(([label,color])=>{const b=document.createElement("button"); b.type="button"; b.setAttribute("aria-label",label); b.title=label; b.style.background=color; b.addEventListener("click",()=>{state.skinTone=color; save(); render();}); picker.querySelector(".skin-choices").appendChild(b); return b;}); const runnerHead=document.querySelector('svg.runner circle[cx="84"]'), runnerNose=document.querySelector('svg.runner path[d^="M99 39"]'); const heads=[runnerHead,scooterArt.querySelector('circle[cx="80"]'),roadArt.querySelector('circle[cx="65"]'),carArt.querySelector('circle[cx="96"]')]; const ns="http://www.w3.org/2000/svg"; function adorn(art,markup){const g=document.createElementNS(ns,"g"); g.innerHTML=markup; art.appendChild(g); return g;} const scooterFace=adorn(scooterArt,'<circle cx="83" cy="28" r="1.7" fill="#173e3d" stroke="#fff" stroke-width=".7"/><circle cx="88" cy="28" r="1.7" fill="#173e3d" stroke="#fff" stroke-width=".7"/><path class="skin-nose" d="M93 31 L97 33 L93 35 Z" stroke="#173e3d" stroke-width="1.5" stroke-linejoin="round"/>'); const roadFace=adorn(roadArt,'<path d="M53 42 Q53 28 65 27 Q76 27 79 40 L75 41 Q65 37 53 42 Z" fill="#6aa99a" stroke="#173e3d" stroke-width="2" stroke-linejoin="round"/><path d="M56 42 L58 51 Q63 57 69 52" fill="none" stroke="#173e3d" stroke-width="1.5"/><circle cx="67" cy="43" r="1.5" fill="#173e3d" stroke="#fff" stroke-width=".6"/><circle cx="72" cy="43" r="1.5" fill="#173e3d" stroke="#fff" stroke-width=".6"/><path class="skin-nose" d="M76 45 L79 47 L76 49 Z" stroke="#173e3d" stroke-width="1.3" stroke-linejoin="round"/>'); const carFace=adorn(carArt,'<circle cx="95.5" cy="63.5" r="1.2" fill="#173e3d" stroke="#fff" stroke-width=".5"/><circle cx="99" cy="63.5" r="1.2" fill="#173e3d" stroke="#fff" stroke-width=".5"/><path class="skin-nose" d="M101 65 L103 66 L101 67 Z" stroke="#173e3d" stroke-width=".8" stroke-linejoin="round"/>'); function updateExtras(){const owned=vehicleOwned();(document.querySelector(".next-vehicle-locked")||{style:{}}).style.display=String(); panel.style.display=modes.slice(1).some(([k])=>owned[k])?"":"none"; const active=earlySpeed()?state.earlyMode:state.car?"car":state.roadScooter?"roadScooter":state.scooter?"scooter":"foot"; modeButtons.forEach((b,i)=>{const k=modes[i][0]; b.style.display=k==="foot"||owned[k]?"":"none"; b.setAttribute("aria-pressed",String(k===active));}); const color=palette.some(p=>p[1]===state.skinTone)?state.skinTone:palette[0][1]; heads.forEach(h=>h.setAttribute("fill",color)); runnerNose.setAttribute("fill",color); [scooterFace,roadFace,carFace].forEach(g=>g.querySelector(".skin-nose").setAttribute("fill",color)); skinButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(palette[i][1]===color)));} const prior=render; render=function(){prior(); updateExtras();}; document.querySelectorAll(".travel-controls,.vehicle-weather").forEach(e=>{e.dataset.page="shop";e.hidden=document.getElementById("boost-card").hidden;});render(); })();</script><style>body.dark-mode .weather-gear{background:#29423d!important;color:#eef7ef}body.dark-mode .weather-gear::before{color:#b9d7c8}body.dark-mode .weather-gear .upgrade>span:last-child{color:#c9e4d6}</style><style>body.dark-mode #car-garage h2{color:#173e3d}</style><style>.travel-controls{margin:0 0 12px;padding:12px 14px;border:1px solid #b8d2c5;border-radius:16px;background:#e8f3eb}.travel-controls h2{margin:0 0 3px;font-size:16px}.travel-controls p{margin:0 0 8px;font-size:12px}.vehicle-weather{margin:18px 0;padding:16px;border:1px solid #a9cab8;border-radius:20px;background:linear-gradient(145deg,#e4f3e9,#f9f4df);box-shadow:0 8px 24px #173e3020}.vehicle-weather .section-head{display:block;padding:0;background:none}.vehicle-weather h2{margin:0 0 4px;font-size:19px}.vehicle-weather .hint{margin:10px 0;color:#426b5b;font-size:12px}.vehicle-weather .shop{display:grid;gap:8px}.vehicle-weather .upgrade{display:flex;width:100%;gap:12px;padding:12px 14px;border:1px solid #c4dacf;border-radius:14px;background:#fffdf7;color:#173e3d;text-align:left;box-shadow:0 2px 6px #173e3010}.vehicle-weather .upgrade strong{font-size:14px}.vehicle-weather .upgrade small{display:block;color:#527366;margin-top:3px}.vehicle-weather .upgrade>span:last-child{font-weight:700;font-size:12px;white-space:nowrap}.prestige-panel{margin:16px 0;padding:18px;border:1px solid #bbd0bf;border-radius:20px;background:linear-gradient(145deg,#e5f1e7,#f7efd8);color:#173e3d}.prestige-panel h2{margin:0 0 6px}.prestige-panel p{margin:6px 0;font-size:13px;line-height:1.4}.prestige-panel button{margin-top:8px;padding:10px 16px;border:0;border-radius:12px;background:#276557;color:white;font-weight:700}.prestige-panel button:disabled{opacity:.5}.dark-mode .travel-controls,.dark-mode .prestige-panel{background:#29423d;color:#eef7ef;border-color:#5b7b6e}.dark-mode .vehicle-weather{background:linear-gradient(145deg,#243d37,#334439);color:#eef7ef;border-color:#5b7b6e}.dark-mode .vehicle-weather .upgrade{background:#29423d;color:#eef7ef;border-color:#5b7b6e}.dark-mode .vehicle-weather .hint,.dark-mode .vehicle-weather .upgrade small{color:#d3ebdf}</style>
 <script>(()=>{const scene=document.querySelector(".scene"),controls=document.querySelector(".travel-controls"),shoe=document.querySelector(".shoe-preview"),label=document.getElementById("shoe-label"); controls.dataset.page="run"; scene.before(controls); controls.hidden=(document.querySelector('.game-nav [aria-current="page"]')?.dataset.target||"run")!=="run"; carOffers.forEach((o,i)=>{o.speed=[32,45,65][i]||o.speed;}); const badge=document.createElementNS("http://www.w3.org/2000/svg","svg"); badge.setAttribute("viewBox","0 0 78 56"); badge.setAttribute("aria-hidden","true"); badge.style.cssText="position:absolute;z-index:2;top:52px;left:17px;width:78px;height:56px;padding:5px;background:#fff9;border-radius:12px;display:none;pointer-events:none"; shoe.after(badge); const art={car:'<path d="M8 35l4-9 10-2 7-9h21l10 9 9 4 2 9H8z" fill="#74acb3" stroke="#173e3d" stroke-width="2"/><path d="M26 24l5-7h17l7 7z" fill="#d9f0ee" stroke="#173e3d" stroke-width="1.5"/><circle cx="21" cy="38" r="5" fill="#173e3d"/><circle cx="59" cy="38" r="5" fill="#173e3d"/>',road:'<circle cx="16" cy="40" r="6" fill="#173e3d"/><circle cx="60" cy="40" r="6" fill="#173e3d"/><path d="M16 40l10-14h15l10 14H16l13-11h17l8-12h5" fill="none" stroke="#173e3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 26h19l5 5H22z" fill="#74acb3" stroke="#173e3d" stroke-width="2"/>',scooter:'<circle cx="17" cy="40" r="5" fill="#173e3d"/><circle cx="54" cy="40" r="5" fill="#173e3d"/><path d="M17 39h37l7-23h-9m6 0h8" fill="none" stroke="#173e3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23 38h27" stroke="#74acb3" stroke-width="3"/>'}; let lastMode=""; const bird=document.querySelector(".bird-pass"); function flock(){const hide=Math.random()<0.5; [".day-bird",".night-bird"].forEach(sel=>{const b=bird.querySelectorAll(sel); if(b[1]) b[1].style.visibility=hide?"hidden":"visible";});} bird.addEventListener("animationiteration",e=>{if(e.target===bird&&e.animationName==="bird-cross") flock();}); flock(); const prestige=document.createElement("section"); prestige.className="prestige-panel"; prestige.dataset.page="more"; prestige.hidden=(document.querySelector('.game-nav [aria-current="page"]')?.dataset.target||"run")!=="more"; prestige.innerHTML='<h2>Prestige</h2><p>At 1,000 km in one run, reset run progress and purchases to gain +25% distance coin income per prestige. Skin tone and preferences stay.</p><p class="prestige-status"></p><p class="prestige-progress"></p><button type="button">Prestige</button>'; (document.querySelector('[data-page="more"]')||document.querySelector(".game-nav")).before(prestige); const prestigeButton=prestige.querySelector("button"); function count(){const n=Number(state.prestige); return Number.isSafeInteger(n)&&n>0?n:0;} prestigeButton.addEventListener("click",()=>{advance(); const d=Number(state.distance); if(!Number.isFinite(d)||d<1000000){render();return;} if(!confirm("Prestige? This resets run progress and purchases, including coins, distance, upgrades, vehicles and achievements. Your skin tone and preferences stay. Gain +25% distance coin income."))return; const next=fresh(); next.prestige=count()+1; if(state.skinTone!==undefined) next.skinTone=state.skinTone; try{localStorage.setItem(KEY,JSON.stringify(next)); window.strideImporting=true; location.reload();}catch(e){alert("Prestige could not be saved. Your run was not reset.");}}); function update(){const mode=state.car?"car":state.roadScooter?"road":state.scooter&&!state.charging?"scooter":""; shoe.style.display=mode?"none":""; badge.style.display=mode?"block":"none"; if(mode){if(mode!==lastMode) badge.innerHTML=art[mode]; label.textContent=mode==="car"?carSpec().name:mode==="road"?"Road Scooter":"Electric Scooter";} lastMode=mode; document.querySelectorAll(".info").forEach(el=>{const name=el.querySelector("strong")?.textContent,small=el.querySelector("small"); if(!small)return; if(name==="Road Scooter")small.textContent=small.textContent.replace("35 m/s","20 m/s"); if(name==="Beat-up Car")small.textContent=small.textContent.replace("45 m/s","22 m/s");}); const a=(bird.getAnimations?bird.getAnimations():[]).find(x=>x.animationName==="bird-cross"),v=Math.max(0,Number(pace())||0)*(Number(weatherFactor())||1)*(typeof routeSpeed==="function"?Number(routeSpeed())||1:1),rate=1+Math.min(3,v*(Number(boostMultiplier(Date.now()))||1)/20); if(a&&typeof a.updatePlaybackRate==="function"&&Math.abs(a.playbackRate-rate)>.02)a.updatePlaybackRate(rate); const n=count(),d=Number(state.distance)||0; prestige.querySelector(".prestige-status").textContent="Prestige "+n+" - Distance income +"+(n*25)+"%"; prestige.querySelector(".prestige-progress").textContent=fmt(Math.floor(Math.max(0,Math.min(1000000,d))/1000))+" / 1,000 km"; prestigeButton.disabled=!Number.isFinite(d)||d<1000000;} const prior=render; render=function(){prior();update();}; render();})();</script>
 <script>
 (() => {
@@ -2820,7 +2841,7 @@ const button = document.createElement("button"); button.type = "button"; button.
 function updateStats() {
 if (panel.hidden) return;
 const now = Date.now(), mode = earlySpeed() ? ({ skateboard: "Skateboard", blades: "Roller blades", bicycle: "Bicycle", train: "Bullet train", jet: "Jet airplane", rocket: "Rocket", spacecraft: "Spacecraft" })[state.earlyMode] : state.car ? (state.carFueling ? "Car (fueling)" : "Car") : state.roadScooter ? (state.roadFueling ? "Road scooter (fueling)" : "Road scooter") : state.scooter ? (state.charging ? "On foot (carrying scooter)" : "Electric scooter") : "On foot";
-const test = document.querySelector("#test-double-speed"), speed = Math.max(0, pace() * weatherFactor(now) * routeSpeed() * boostMultiplier(now) * (test && test.checked ? 2 : 1));
+const test = document.querySelector("#test-double-speed"), speed = actualSpeed(now);
 const rows = [
 ["Run distance", fmt(state.distance) + " m"], ["StrideCoin", fmt(state.coins)], ["Travel mode", mode],
 ["Travel speed", fixed(speed) + " m/s"], ["Base foot speed", fixed(runningPace()) + " m/s"],
@@ -2853,11 +2874,12 @@ const items = [
 { key: "bicycle", name: "Bicycle", icon: "🚲", cost: 150000, speed: 6 }
 ];
 const buy = document.createElement("button"); buy.type = "button"; buy.className = "upgrade"; scooterButton.before(buy);
+window.earlyVehicleOffer = () => { const item = items.find(i => !vehicleOwned()[i.key]); return item ? {...item, button:buy} : null; };
 buy.addEventListener("click", () => {
 advance(); const owned = vehicleOwned(), item = items.find(i => !owned[i.key]);
 if (!item || spendableCoins() < item.cost) return;
-spendCoins(item.cost); owned[item.key] = true; state.earlyMode = item.key;
-state.scooter = state.roadScooter = state.car = false; save(); render();
+spendCoins(item.cost); owned[item.key] = true; 
+ save(); render();
 });
 const scene = document.querySelector(".scene"), shoe = document.querySelector(".shoe-preview");
 const runner = document.querySelector("svg.runner");
@@ -2868,7 +2890,7 @@ scene.append(art);
 const badge = document.createElement("div"); badge.setAttribute("aria-hidden", "true");
 badge.style.cssText = "position:absolute;z-index:2;top:52px;left:17px;width:78px;height:56px;background:#fff9;border-radius:12px;display:none;place-items:center;font-size:32px;pointer-events:none";
 shoe.after(badge);
-const stand = '<circle cx="80" cy="30" r="12" fill="#eec5a0"/><path d="M80 43 L76 78 M77 53 L58 67 M77 53 L97 64 M76 78 L59 119 M76 78 L98 119"/>';
+const stand = '<circle cx="80" cy="30" r="12" fill="#eec5a0"/><path d="M80 43 L76 78 M77 53 L58 67 M77 53 L97 64 M76 78 L98 119"/><path class="skate-kick" d="M76 78 L67 99 L59 119"/>';
 const cyclist = '<circle cx="86" cy="31" r="12" fill="#eec5a0"/><path d="M80 43 L65 70 L87 87 M71 55 L103 66 L112 79 M65 70 L53 93 L76 111 M65 70 L86 91 L80 112"/>';
 const rides = {
 skateboard: '<path d="M43 123 Q80 131 115 123" stroke="#e58b3b"/><circle cx="54" cy="130" r="4"/><circle cx="104" cy="130" r="4"/>',
@@ -2893,10 +2915,11 @@ if (active) {
 runner.style.display = "none"; shoe.style.display = "none"; badge.textContent = active.icon;
 if (drawn !== active.key) {
 art.innerHTML = '<g fill="none" stroke="#30304a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' + (active.key === "bicycle" ? cyclist : stand) + rides[active.key] + '</g>';
-const faceY = active.key === "bicycle" ? 31 : 38, faceX = active.key === "bicycle" ? 86 : 80;
-art.querySelector("circle").insertAdjacentHTML("afterend", `<path class="early-nose" d="M${faceX+11} ${faceY-1} l4 3 -4 2 Z" stroke-width="1.4"/><circle cx="${faceX+6}" cy="${faceY-3}" r="1.7" fill="#173e3d" stroke="none"/>`);
+if (active.key === "skateboard") art.querySelector("g").appendChild(art.querySelector(".skate-kick"));
+const faceY = active.key === "bicycle" ? 31 : 30, faceX = active.key === "bicycle" ? 86 : 80;
+art.querySelector("circle").insertAdjacentHTML("afterend", `<path class="early-nose" d="M${faceX+11} ${faceY-5} l4 3 -4 2 Z" stroke-width="1.4"/><circle cx="${faceX+1}" cy="${faceY-4}" r="1.8" fill="#173e3d" stroke="#fff" stroke-width=".7"/><circle cx="${faceX+6}" cy="${faceY-4}" r="1.8" fill="#173e3d" stroke="#fff" stroke-width=".7"/>`);
 if (active.key === "bicycle") art.insertAdjacentHTML("beforeend", '<g class="early-wheel" stroke="#30304a" stroke-width="2"><path d="M25 123 H45 M35 113 V133"/></g><g class="early-wheel" stroke="#30304a" stroke-width="2"><path d="M112 123 H132 M122 113 V133"/></g>');
-drawn = active.key; }
+art.dataset.key = active.key; drawn = active.key; }
 art.querySelector("circle").setAttribute("fill", runner.querySelector('circle[cx="84"]').getAttribute("fill") || "#fff6d9");
 art.querySelector(".early-nose").setAttribute("fill", art.querySelector("circle").getAttribute("fill"));
 $("pace").textContent = active.name; $("shoe-label").textContent = active.name;
@@ -2915,11 +2938,12 @@ const future = [
 ];
 const buy = document.createElement("button");
 buy.type = "button"; buy.className = "upgrade"; $("shop").append(buy);
+window.futureVehicleOffer = () => { const owned = vehicleOwned(), item = future.find(i => !owned[i.key]); return owned.car && (Number(state.carTier) || 0) >= 3 && item ? {...item, button:buy} : null; };
 buy.addEventListener("click", () => {
 advance(); const owned = vehicleOwned(), item = future.find(i => !owned[i.key]);
 if (!item || !owned.car || (Number(state.carTier) || 0) < 3 || spendableCoins() < item.cost) return;
-spendCoins(item.cost); owned[item.key] = true; state.earlyMode = item.key;
-state.scooter = state.roadScooter = state.car = false; save(); render();
+spendCoins(item.cost); owned[item.key] = true; 
+ save(); render();
 });
 nextCarButton.after(buy);
 const scene = document.querySelector(".scene"), shoe = document.querySelector(".shoe-preview"), runner = document.querySelector("svg.runner");
@@ -2939,7 +2963,7 @@ spacecraft: `<path d="M53 84 Q53 56 80 55 Q107 56 107 84 Z" fill="#96bec1"/><ell
 const heads = {train:[108,102], jet:[110,66], rocket:[95,80], spacecraft:[80,71]};
 function futureMarkup(key) {
 const [x,y] = heads[key];
-return `<svg viewBox="0 0 160 160" aria-hidden="true">${drawings[key]}<g transform="translate(${x} ${y})"><circle class="future-face" r="7" fill="#273342"/><path class="future-face" d="M5 -1 L10 1 L5 3 Z" fill="#273342"/><circle cx="3" cy="-2" r="1.2" fill="#173e3d" stroke="#fff" stroke-width=".5"/></g></svg>`;
+return `<svg viewBox="0 0 160 160" aria-hidden="true">${drawings[key]}<g transform="translate(${x} ${y})"><circle class="future-face" r="7" fill="#273342"/><path class="future-face" d="M5 -1 L10 1 L5 3 Z" fill="#273342" stroke="#173e3d" stroke-width=".8"/><circle cx="-1" cy="-2" r="1.3" fill="#173e3d" stroke="#fff" stroke-width=".6"/><circle cx="3" cy="-2" r="1.3" fill="#173e3d" stroke="#fff" stroke-width=".6"/></g></svg>`;
 }
 let wasFuture = false; const previousRender = render;
 render = function() {
@@ -3011,6 +3035,400 @@ render();
   @media (prefers-reduced-motion:no-preference) { .future-art .future-wheel, .early-wheel { transform-box:fill-box; transform-origin:center; animation:future-wheel-spin .7s linear infinite; } }
   @media (prefers-reduced-motion:no-preference) { .future-art:not([data-mode="train"]) svg { animation:future-float 2s ease-in-out infinite; } .future-art .future-flame { transform-box:fill-box; transform-origin:right center; animation:future-flame-flicker .25s ease-in-out infinite alternate; } }
 </style>
+<style>
+.compact-controls { margin:8px 0; border:1px solid #a9c5b6; border-radius:12px; background:#e2eee6; color:#173e3d; }
+.compact-controls summary { cursor:pointer; padding:12px; font-weight:800; }
+.compact-controls .travel-controls { margin:0; border:0; border-radius:0 0 12px 12px; }
+.compact-controls .travel-controls h2 { display:none; }
+body.dark-mode .compact-controls { background:#29423d; color:#eef7ef; border-color:#587b6e; }
+body.dark-mode #notice { background:#29423d; color:#eef7ef; }
+.game-nav button .nav-icon { display:block; font-size:17px; line-height:1.1; margin-bottom:3px; }
+</style>
+<script>
+(() => {
+const scene=document.querySelector(".scene"), paceCard=document.querySelector(".pace-card"), stats=document.querySelector(".stats"), nav=document.querySelector(".game-nav");
+scene.before(stats); const income=document.getElementById("income-rate"), recap=document.querySelector("p.recap"); if(income) scene.before(income); if(recap) scene.before(recap);
+const labels=[["Travel type","Travel"],["Environments","Environment"]];
+const summaries=labels.map(([aria,label]) => {
+const panel=document.querySelector('.travel-controls[aria-label="'+aria+'"]');
+const wrap=document.createElement("details"), summary=document.createElement("summary");
+wrap.className="compact-controls"; wrap.dataset.page="run"; wrap.hidden=nav.querySelector('button[data-target="run"]').getAttribute("aria-current")!=="page"; wrap.append(summary,panel);
+return {wrap,summary,panel,label};
+});
+paceCard.after(summaries[1].wrap); paceCard.after(summaries[0].wrap);
+const prior=render; render=function(...args) {
+prior(...args); summaries.forEach(({summary,panel,label}) => {
+const active=panel.querySelector('[aria-pressed="true"]'), value=label+": "+(active ? active.textContent : "Choose");
+if(summary.textContent!==value) summary.textContent=value;
+});
+};
+const icons={run:"🚶",shop:"🛒",routes:"🏆",more:"☰",settings:"⚙",stats:"📊"};
+nav.querySelectorAll("button").forEach(b => {
+const name=b.textContent, icon=icons[b.dataset.target];
+if(icon) { b.setAttribute("aria-label",name); b.innerHTML='<span class="nav-icon" aria-hidden="true">'+icon+'</span>'+name; }
+});
+const shopHead=document.getElementById("foot-speed").parentElement, shopNav=document.createElement("nav"), vehicleHead=document.createElement("h3");
+shopNav.className="travel-choices"; shopNav.dataset.page="shop"; shopNav.hidden=nav.querySelector('button[data-target="shop"]').getAttribute("aria-current")!=="page"; shopNav.setAttribute("aria-label","Shop categories"); shopNav.style.margin="12px 0";
+vehicleHead.textContent="Vehicles"; vehicleHead.style.margin="12px 0 4px"; scooterButton.previousElementSibling.before(vehicleHead);
+shopHead.before(shopNav);
+[["Upgrades",shopHead],["Vehicles",vehicleHead],["Weather",document.querySelector('section[aria-label="Weather clothing shop"]')],["Boost",document.getElementById("boost-card")]].forEach(([name,target])=>{ const b=document.createElement("button"); b.type="button"; b.textContent=name; b.addEventListener("click",()=>target.scrollIntoView({block:"start"})); shopNav.append(b); });
+const vehicleHint = document.createElement("p"); vehicleHint.className = "insight"; vehicleHint.textContent = "Select an owned vehicle in Travel to see its upgrades."; vehicleHead.after(vehicleHint);
+
+if(location.protocol!=="file:" && !["localhost","127.0.0.1"].includes(location.hostname) || location.pathname.startsWith("/android_asset/")) {
+document.querySelectorAll("#test-unlimited-coins,#test-double-speed").forEach(el => {
+el.checked=false; el.disabled=true; el.closest("label").style.display="none";
+});
+}
+const boostJump = [...shopNav.querySelectorAll("button")].find(b => b.textContent === "Boost"), syncBoostJump = render; render = function(...args) { syncBoostJump(...args); if (boostJump) boostJump.style.display = getComputedStyle(document.getElementById("boost-card")).display === "none" ? "none" : ""; };
+render();
+})();
+(() => {
+  const names = {skateboard:"Skateboard", blades:"Roller blades", bicycle:"Bicycle", scooter:"Electric scooter", roadScooter:"Road scooter", car:"Car", train:"Bullet train", jet:"Jet airplane", rocket:"Rocket", spacecraft:"Spacecraft"};
+const toast = document.createElement("div"); toast.hidden = true; toast.setAttribute("role","status"); toast.style.cssText = "position:fixed;z-index:1200;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:85vw;box-sizing:border-box;padding:14px 20px;border:2px solid #71a97c;border-radius:16px;background:#f8f3ed;color:#173e3d;box-shadow:0 8px 30px #173e3d55;text-align:center;font-weight:800"; document.body.append(toast);
+let known = {...vehicleOwned()}, timer;
+setInterval(() => { const owned = vehicleOwned(), added = Object.keys(owned).filter(k => owned[k] && !known[k]); known = {...owned}; if (!added.length) return; toast.textContent = "🎉 Vehicle unlocked: " + added.map(k => names[k] || k).join(", "); toast.hidden = false; clearTimeout(timer); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) toast.animate([{opacity:0, transform:"translateX(-50%) scale(.8)"},{opacity:1, transform:"translateX(-50%) scale(1)"}], {duration:450,easing:"ease-out"}); timer = setTimeout(() => { toast.hidden = true; }, 4000); }, 250);
+})();
+(() => {
+  const stops = [{name:"5 km",m:5000},{name:"Marathon",m:42195},{name:"Earth circumference",m:40075000},{name:"Moon (average)",m:384400000},{name:"Sun (average)",m:149600000000}];
+  const map = document.createElement("details"), nav = document.querySelector(".game-nav");
+  map.className = "compact-controls"; map.dataset.page = "run";
+  map.hidden = nav.querySelector('button[data-target="run"]').getAttribute("aria-current") !== "page";
+  map.innerHTML = '<summary>Journey map</summary>' +
+    '<div style="padding:0 12px 12px"><p></p><progress aria-label="Distance to destination" style="width:100%"></progress>' +
+    '<p></p><small>Distance equivalents, not a literal route. Celestial distances are averages.</small></div>';
+  document.querySelector(".pace-card").after(map);
+  const ps = map.querySelectorAll("p"), bar = map.querySelector("progress");
+  function updateMap() {
+    const d = Math.max(0, Number(state.distance) || 0), next = stops.find(s => d < s.m);
+    const target = next || stops[stops.length - 1];
+        ps[1].textContent = stops.filter(s => d >= s.m).length + " of " + stops.length + " landmarks reached" + (next ? " · Upcoming: " + next.name : "");
+    bar.max = target.m; bar.value = Math.min(d, target.m);
+    ps[0].textContent = next ? "Next landmark: " + next.name + " · " + (next.m <= 5000 ? Math.floor(d).toLocaleString("en-US") + " / " + next.m.toLocaleString("en-US") + " m" : fmt(d / 1000) + " / " + fmt(next.m / 1000) + " km") : stops.length + " of " + stops.length + " landmarks reached · " + fmt(d / 1000) + " km";
+  }
+  nav.addEventListener("click", e => { const b = e.target.closest("button[data-target]"); if (b) map.hidden = b.dataset.target !== "run"; });
+  const prior = render; render = (...args) => { prior(...args); updateMap(); }; render();
+})();
+(() => {
+  const panel = document.querySelector('.travel-controls[aria-label="Travel type"]');
+  const label = document.createElement("label");
+  label.style.cssText = "display:block;margin-top:12px;min-height:44px;cursor:pointer";
+  label.innerHTML = '<input type="checkbox"> Auto · Best distance in the next hour';
+  panel.append(label);
+  const box = label.querySelector("input");
+  const hint = document.createElement("small");
+  hint.textContent = " Estimates one hour, including weather and refueling. Manual selection turns auto off.";
+  hint.style.cssText = "display:block;font-size:12px;margin:4px 0 0 18px";
+  label.append(hint);
+  box.checked = state.autoBest === true;
+  const early = ["skateboard","blades","bicycle","train","jet","rocket","spacecraft"];
+  const modes = ["foot",...early,"scooter","roadScooter","car"];
+  function setMode(key) {
+    state.earlyMode = early.includes(key) ? key : null;
+    state.scooter = key === "scooter";
+    state.roadScooter = key === "roadScooter";
+    state.car = key === "car";
+
+  }
+  const current = () => state.car ? "car" : state.roadScooter ? "roadScooter" : state.scooter ? "scooter" : state.earlyMode || "foot";
+  function estimate(key, now) { const live = state; try { state = JSON.parse(JSON.stringify(live)); setMode(key); return boostTravel(3600, now); } finally { state = live; } }
+  function choose() {
+    if (!state.autoBest) return;
+    advance();
+    const owned = vehicleOwned(), now = Date.now();
+    const scores = modes.filter(k => k === "foot" || owned[k]).map(k => [k, estimate(k, now)]);
+    const cur = current();
+    const oldScore = (scores.find(x => x[0] === cur) || ["",0])[1];
+    const best = scores.reduce((a,b) => b[1] > a[1] ? b : a);
+    if (best[0] !== cur && best[1] > oldScore * 1.02) { setMode(best[0]); save(); render(); }
+
+  }
+  function safeChoose() { try { choose(); } catch (err) { state.autoBest = false; box.checked = false; save(); hint.textContent = " Auto-selection unavailable."; console.error(err); } }
+  box.addEventListener("change", () => { state.autoBest = box.checked; save(); if (box.checked) safeChoose(); });
+  panel.addEventListener("click", e => { if (e.target.closest(".travel-choices button")) { state.autoBest = false; box.checked = false; save(); } }, true);
+  const comparisonNames = {foot:"On foot", skateboard:"Skateboard", blades:"Roller blades", bicycle:"Bicycle", scooter:"Electric scooter", roadScooter:"Road scooter", car:"Car", train:"Bullet train", jet:"Jet airplane", rocket:"Rocket", spacecraft:"Spacecraft"};
+  const comparison = document.createElement("div"), estimates = document.createElement("details");
+  comparison.className = "insight"; estimates.innerHTML = '<summary>All owned estimates</summary><div></div>'; panel.insertBefore(comparison, panel.querySelector(".travel-choices")); comparison.after(estimates);
+  function updateComparison() { if (!panel.closest("details").open) return; try { const owned = vehicleOwned(), now = Date.now(), scores = modes.filter(k => k === "foot" || owned[k]).map(k => [k, estimate(k, now) * routeSpeed()]); const cur = current(), currentScore = scores.find(x => x[0] === cur) || scores[0], best = scores.reduce((a,b) => b[1] > a[1] ? b : a); const dist = v => v >= 1000 ? fmt(v / 1000) + " km" : fixed(v) + " m";
+  comparison.textContent = cur === best[0] ? "Current · Best estimate: " + comparisonNames[cur] + " · " + dist(currentScore[1]) + " in the next hour" : "Current: " + comparisonNames[cur] + " · " + dist(currentScore[1]) + " | Best estimate: " + comparisonNames[best[0]] + " · " + dist(best[1]) + (best[1] > currentScore[1] * 1.02 ? " · Auto would switch to best" : " · Auto holds current within 2%");
+  const list = estimates.querySelector("div"); list.style.whiteSpace = "pre-line"; list.textContent = Object.keys(comparisonNames).map(k => scores.find(x => x[0] === k)).filter(Boolean).map(x => comparisonNames[x[0]] + " · " + dist(x[1]) + (x[0] === cur ? " · Current" : "") + (x[0] === best[0] ? " · Best estimate" : "")).join("\n"); } catch (e) { comparison.textContent = "Estimates unavailable"; } }
+  panel.closest("details").addEventListener("toggle", updateComparison); panel.addEventListener("click", () => setTimeout(updateComparison, 0)); box.addEventListener("change", () => setTimeout(updateComparison, 0)); setInterval(() => { if (!document.hidden) updateComparison(); }, 5000);
+  const syncRender = render;
+  render = (...args) => { syncRender(...args); box.checked = state.autoBest === true; };
+  setInterval(() => { if (!document.hidden) safeChoose(); }, 15000);
+  if (state.autoBest) safeChoose();
+
+})();
+</script>
+<style>@media (prefers-reduced-motion: no-preference){svg[data-key="skateboard"] .skate-kick{animation:skate-push 4s ease-in-out infinite}@keyframes skate-push{0%,60%,100%{d:path("M76 78 L67 99 L59 119")}67%{d:path("M76 78 L69 96 L78 111")}74%{d:path("M76 78 L72 107 L78 139")}82%{d:path("M76 78 L58 106 L46 139")}90%{d:path("M76 78 L57 96 L51 111")}96%{d:path("M76 78 L67 99 L59 119")}}}</style><style>@media (prefers-reduced-motion:no-preference){.vehicle-kick-shoe{animation:vehicle-kick-shoe 4s ease-in-out infinite}@keyframes vehicle-kick-shoe{0%,60%,100%{transform:translate(0,0)}67%{transform:translate(19px,-8px)}74%{transform:translate(19px,20px)}82%{transform:translate(-13px,20px)}90%{transform:translate(-8px,-8px)}96%{transform:translate(0,0)}}}</style>
+<script>
+(() => {
+const previousRender = render;
+const scene = document.querySelector(".scene"), preview = scene.querySelector(".shoe-preview");
+const ns = "http://www.w3.org/2000/svg";
+const generic = scooterArt.querySelector('path[stroke="var(--shoe-color)"]');
+if (generic) generic.remove();
+function shoe(x, y) {
+const g = document.createElementNS(ns, "g");
+g.setAttribute("class", "vehicle-shoe");
+g.setAttribute("transform", `translate(${x} ${y}) scale(.75) translate(-74 -141)`);
+g.style.cssText = "fill:none;stroke:#173e3d;stroke-linecap:round;stroke-linejoin:round";
+return g;
+}
+function sync(svg, mode) {
+let root = svg.querySelector(".vehicle-shoes");
+if (!root) {
+root = document.createElementNS(ns, "g");
+root.setAttribute("class", "vehicle-shoes");
+if (mode === "skateboard") {
+root.append(shoe(98,119));
+const kick = document.createElementNS(ns, "g");
+kick.setAttribute("class", "vehicle-kick-shoe");
+kick.append(shoe(59,119)); root.append(kick);
+} else if (mode === "bicycle") {
+root.append(shoe(76,111), shoe(80,112));
+} else {
+root.append(shoe(65,120), shoe(91,119));
+}
+svg.append(root);
+}
+const level = String(state.levels[0]);
+if (root.dataset.level !== level) {
+root.querySelectorAll(".vehicle-shoe").forEach(g => {
+const copies = Array.from(preview.children, node => {
+const c = node.cloneNode(true); c.removeAttribute("class"); return c;
+});
+g.replaceChildren(...copies);
+});
+root.dataset.level = level;
+}
+}
+render = (...args) => {
+previousRender(...args);
+sync(scooterArt, "scooter");
+const early = scene.querySelector('svg[data-key="skateboard"], svg[data-key="bicycle"]');
+if (early) sync(early, early.dataset.key);
+};
+render();
+})();
+</script>
+<style>
+#speed-toggle { border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; padding:8px; border-radius:10px; }
+#speed-toggle strong { font-size:1.6em; }
+#speed-toggle:focus-visible { outline:3px solid #5aab7c; outline-offset:2px; }
+#speed-detail { margin:8px 0; padding:10px; border-radius:10px; background:rgba(90,171,124,.16); font-size:13px; line-height:1.45; }
+</style>
+<script>
+(() => {
+    const previous = render, old = $("speed").parentElement, toggle = document.createElement("button"), detail = document.createElement("p");
+    toggle.type = "button"; toggle.className = old.className; toggle.id = "speed-toggle";
+    toggle.setAttribute("aria-label", "Current speed; show breakdown"); toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-controls", "speed-detail");
+    toggle.append(...old.childNodes); old.replaceWith(toggle);
+    detail.id = "speed-detail"; detail.hidden = true; toggle.parentElement.after(detail);
+    toggle.addEventListener("click", () => { detail.hidden = !detail.hidden; toggle.setAttribute("aria-expanded", String(!detail.hidden)); });
+    function updateSpeedDisplay() {
+        const now = Date.now(), base = pace(), weather = weatherFactor(now), bonus = baseRouteSpeed(), extra = routeSpeed() / bonus, boost = boostMultiplier(now), speed = actualSpeed(now);
+        $("speed").textContent = fixed(speed); $("pace").previousElementSibling.textContent = "Current speed";
+        const parts = ["Base " + fixed(base) + " m/s"];
+        if (weather !== 1) parts.push("Weather x" + fixed(weather));
+        if (bonus !== 1) parts.push("Achievements x" + fixed(bonus));
+        if (extra !== 1) parts.push("Other distance modifier x" + fixed(extra));
+        if (boost !== 1) parts.push("Boost x" + fixed(boost));
+        if (Number(state.planeUntil) > now) parts.push("Plane boost");
+        if (Number(state.boostUntil) > now) parts.push("Ad boost");
+        if (state.permanentBoost) parts.push("Permanent boost");
+        parts.push("Current " + fixed(speed) + " m/s");
+        if (state.car && state.carFueling) { $("pace").textContent = "Refueling - resumes in " + Math.max(0, Math.ceil(carSpec().drive + carSpec().fuel - state.carPhase)) + "s"; parts.push("Moving speed " + fixed(carSpec().speed * weather * routeSpeed() * boost) + " m/s"); }
+        if (state.roadScooter && state.roadFueling) { $("pace").textContent = "Refueling - resumes in " + Math.max(0, Math.ceil(140 - state.roadPhase)) + "s"; parts.push("Moving speed " + fixed(20 * weather * routeSpeed() * boost) + " m/s"); }
+        if (state.scooter && state.charging) $("pace").textContent = "On foot - charging, " + Math.max(0, Math.ceil((batteryCapacity() - state.battery) / batteryRate())) + "s";
+        if (!earlySpeed() && !state.car && !state.roadScooter && (!state.scooter || state.charging)) parts.push("Foot benchmark pace (weather only) " + fixed(base * weather) + " m/s");
+        detail.textContent = parts.join(" | ");
+        toggle.setAttribute("aria-label", "Current speed " + fixed(speed) + " meters per second; show breakdown");
+
+    }
+    render = (...args) => { previous(...args); updateSpeedDisplay(); };
+    render();
+
+})();
+</script>
+<script>
+  (() => {
+    const names = {skateboard:"Skateboard", blades:"Roller blades", bicycle:"Bicycle", scooter:"Electric scooter", roadScooter:"Road scooter", car:"Car", train:"Bullet train", jet:"Jet airplane", rocket:"Rocket", spacecraft:"Spacecraft"};
+    const hint = [...document.querySelectorAll(".insight")].find(el => el.textContent.startsWith("Select an owned vehicle"));
+    const picker = document.createElement("div"); picker.innerHTML = '<label for="inspect-vehicle">Inspect an owned vehicle</label><br><select id="inspect-vehicle"></select>'; hint.before(picker);
+    const select = picker.querySelector("select"), shopLink = document.querySelector('.game-nav [data-target="shop"]');
+    const current = () => state.car ? "car" : state.roadScooter ? "roadScooter" : state.scooter ? "scooter" : state.earlyMode || "foot";
+    const ownedKeys = () => Object.keys(names).filter(key => vehicleOwned()[key]);
+    window.inspectedVehicle = "";
+    shopLink.addEventListener("click", () => { if (!shopLink.hasAttribute("aria-current")) { const keys = ownedKeys(), active = current(); window.inspectedVehicle = keys.includes(active) ? active : (keys[0] || ""); queueMicrotask(() => render()); } }, true);
+    select.addEventListener("change", () => { window.inspectedVehicle = select.value; render(); });
+    picker.style.margin = "12px 0"; select.style.cssText = "padding:10px;border-radius:10px;max-width:100%;";
+    let signature = null;
+    function updateShop() {
+      const keys = ownedKeys(), sig = keys.join("|");
+      if (!keys.includes(window.inspectedVehicle)) window.inspectedVehicle = keys[0] || "";
+      if (sig !== signature) { select.replaceChildren(...keys.map(key => new Option(names[key], key))); signature = sig; }
+      picker.hidden = !keys.length; select.value = window.inspectedVehicle;
+      const key = window.inspectedVehicle, active = current(), travelling = names[active] || "On foot";
+      hint.textContent = key ? "Inspecting " + names[key] + (key !== active ? " • Travelling: " + travelling : " • Currently travelling") + (key !== "scooter" && key !== "car" ? ". This vehicle has a fixed speed. Choose another owned vehicle to browse upgrades." : ". Browsing does not change travel.") : "No vehicle owned yet. See the next vehicle and its unlock requirement below.";
+      batteryButtons.forEach((b, i) => {
+      const show = key === "scooter" && !!vehicleOwned().scooter; b.style.display = show ? "" : "none"; if (!show) return; const level = state.batteryLevels[i], q = batteryBundle(i), next = level + q.count, range = v => v >= 1000 ? fixed(v / 1000) + " km" : fixed(v) + " m"; const preview = i === 0 ? "Scooter speed " + scooterPace(level).toFixed(2) + " → " + scooterPace(next).toFixed(2) + " m/s" : i === 1 ? "Full recharge " + fixed(batteryCapacity() / batteryRate(level)) + " → " + fixed(batteryCapacity() / batteryRate(next)) + " s · Rate " + fixed(batteryRate(level)) + " → " + fixed(batteryRate(next)) + " m/s" : "Range " + range(batteryCapacity(level)) + " → " + range(batteryCapacity(next)); const bonus = [10, 25, 50, 100].find(n => n > level); const status = level >= 100 ? "Max level" : spendableCoins() < q.total ? "Short " + fmt(q.total - spendableCoins()) + " StrideCoin" : "Next bonus at Lv " + bonus; b.dataset.quote = JSON.stringify([level, q.count, q.total]); b.disabled = level >= 100 || !q.count || spendableCoins() < q.total; b.innerHTML = '<span class="icon">' + batteryIcons[i] + '</span><span class="info"><strong>' + batteryNames[i] + '</strong><small>Lv ' + level + (level < 100 ? " → " + next : "") + '<br>' + preview + '<br>' + status + '</small></span><span class="price">' + (level >= 100 ? "Max level" : "Buy " + q.count + " · " + fmt(q.total) + '<small>StrideCoin</small>') + '</span>';
+          }); const level = Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0)), offer = carOffers[level], showCar = key === "car" && vehicleOwned().car && offer;
+                  nextCarButton.style.display = showCar ? "" : "none";
+        if (showCar) { nextCarButton.dataset.quote = JSON.stringify([level, offer.cost, 1]); nextCarButton.disabled = spendableCoins() < offer.cost; nextCarButton.innerHTML = '<span class="icon">🚗</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s • drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>StrideCoin</small></span>'; }
+} const receipt = document.createElement("div"); receipt.setAttribute("role", "status"); receipt.style.cssText = "position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:100;max-width:90%;padding:8px;border-radius:10px;background:#b8dec9;color:#143b32;font-weight:700"; hint.after(receipt); const previous = render; render = (...args) => { previous(...args); updateShop(); batteryButtons.forEach(b => { b.style.background = b.disabled ? "#dce8df" : ""; b.style.color = b.disabled ? "#173b39" : ""; b.style.opacity = "1"; }); receipt.textContent = window.batteryReceiptUntil > Date.now() ? window.batteryReceipt : ""; receipt.hidden = !receipt.textContent; }; render(); })();
+</script>
+<script>
+  (() => {
+    const card = document.querySelector(".pace-card"), bar = document.getElementById("progress"), oldGoal = bar.nextElementSibling, rate = document.getElementById("income-rate");
+    if (oldGoal && /distance (goal|milestones)/i.test(oldGoal.textContent)) oldGoal.style.display = "none";
+    const incomeDetails = document.createElement("details"); incomeDetails.innerHTML = "<summary>Income estimate details</summary>"; card.append(incomeDetails); incomeDetails.append(rate);
+    const goal = document.createElement("div"); goal.className = "distance-reward"; goal.innerHTML = '<div class="next"><strong>Next distance reward</strong><span></span></div><progress max="100" value="0" aria-label="Progress to next run distance reward" style="width:100%"></progress><p class="hint"></p>'; bar.after(goal);
+    const secondary = document.createElement("details"); secondary.innerHTML = '<summary>Next distance reward</summary><p class="hint"></p>'; goal.after(secondary);
+    const actions = document.createElement("div"); actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"; actions.innerHTML = '<button type="button" style="padding:10px;border-radius:10px">Compare rides</button><button type="button" style="padding:10px;border-radius:10px">View shop</button>'; secondary.after(actions);
+    const primary = actions.children[0], shop = actions.children[1];
+    function isVehicle() { return !!(state.car || state.roadScooter || state.scooter || earlySpeed()); }
+    function openShop(vehicle) { document.querySelector('.game-nav button[data-target="shop"]').click(); const target = vehicle ? [...document.querySelectorAll("h3")].find(e => e.textContent === "Vehicles") : document.getElementById("foot-speed"); if (target) target.scrollIntoView({block:"start"}); }
+    primary.onclick = () => { if (!isVehicle()) openShop(false); else if (state.scooter || state.car) openShop(true); else { const panel = document.querySelector('.travel-controls[aria-label="Travel type"]'); const details = panel.closest("details"); details.open = true; details.scrollIntoView({block:"start"}); } };
+    shop.onclick = () => openShop(false);
+    shop.hidden = true; primary.classList.add("primary-action"); actions.after(secondary);
+    const previous = render; render = (...args) => { previous(...args); const vehicle = isVehicle(), i = state.distanceGoal, d = Math.max(0, Number(state.distance) || 0), t = 1000 * Math.pow(10, i), done = !Number.isInteger(i) || i >= 300; const pct = done ? 100 : Math.max(0, Math.min(100, d / t * 100)); const comparison = done ? "Distance milestones complete" : (d < 1000000 ? (Math.floor(d) / 1000).toFixed(3) : fmt(d / 1000)) + " / " + fmt(t / 1000) + " km · " + (Math.floor(pct * 10) / 10).toFixed(1) + "%"; const reward = done ? "" : "Reward · " + fmt(t * 0.1) + " StrideCoin (this run)";
+    goal.style.display = vehicle ? "" : "none"; secondary.style.display = vehicle ? "none" : ""; goal.querySelector("span").textContent = comparison; goal.querySelector("progress").value = pct; goal.querySelector("p").textContent = reward; secondary.querySelector("p").textContent = comparison + (reward ? " · " + reward : "");
+    if (vehicle) { document.getElementById("next").parentElement.style.display = "none"; bar.style.display = "none"; } primary.textContent = !vehicle ? "Improve foot speed" : state.scooter ? "Upgrade scooter" : state.car ? "Upgrade car" : "Compare rides";
+    const incomefmt = n => n < 1000 ? n.toFixed(2) : fmt(n);
+    const subs = document.querySelectorAll(".stats .stat-sub"); if (subs.length >= 2) { subs[0].textContent = "+" + incomefmt(actualSpeed(Date.now()) * routeCoins() * (1 + 0.25 * (Number(state.prestige) || 0))) + " StrideCoin/s"; subs[1].textContent = "This run"; }
+    goal.style.display = ""; secondary.style.display = ""; const near = window.strideNearest; if (near) { const bits = near.text.split(" · "); goal.querySelector("strong").textContent = bits[0]; goal.querySelector("span").textContent = bits[1] || ""; goal.querySelector("progress").value = Math.min(100, near.ratio * 100); goal.querySelector("progress").setAttribute("aria-label", "Progress toward " + bits[0]); goal.querySelector("p").textContent = bits.slice(2).join(" · ") + " · +1% speed"; }
+    }; render();
+    })();
+    </script>
+
+<style>
+  nav[aria-label="Shop categories"] { position:sticky; top:0; z-index:20; background:#24443b; padding:8px; border-radius:12px; display:flex; flex-wrap:wrap; gap:4px; }
+  nav[aria-label="Shop categories"][hidden] { display:none !important; }
+  .shop-bar-row { width:100%; display:flex; align-items:center; justify-content:space-between; color:#fff; font-weight:700; gap:8px; }
+  .shop-bar-row select { min-height:44px; min-width:76px; font-size:16px; margin-left:6px; border-radius:8px; }
+  .foot-note { width:100%; font-size:12px; line-height:1.4; }
+  .foot-best { display:block; font-size:11px; font-weight:700; color:#28745e; padding:4px 8px; }
+  .foot-details { padding:0 8px 8px; font-size:12px; }
+  .foot-details summary { cursor:pointer; min-height:32px; padding:7px 0; }
+  .foot-details { color:#173e32; background:#e4ede5; border-radius:0 0 12px 12px; }
+  .section-head:has(.foot-note) { flex-wrap:wrap; }
+  .section-head .foot-note { flex:0 0 100%; text-align:left; margin:4px 0 0; }
+  label[for="inspect-vehicle"] { color:#173e32; font-weight:700; }
+  #inspect-vehicle { min-height:44px; font-size:16px; }
+
+  </style>
+  <script>
+    (() => {
+      const nav = document.querySelector('nav[aria-label="Shop categories"]'), head = $("foot-speed").parentElement;
+      const row = document.createElement("div"), balance = document.createElement("span");
+      row.className = "shop-bar-row"; nav.prepend(row); row.append(balance, buyLabel);
+      const note = document.createElement("p"), suggestion = document.createElement("p");
+      note.className = "foot-note"; suggestion.className = "foot-note"; head.append(note, suggestion);
+      const weatherLink = document.createElement("button"); weatherLink.type = "button"; weatherLink.textContent = "Weather";
+      weatherLink.addEventListener("click", () => nav.querySelectorAll("button")[2].click());
+      const hint = document.createElement("span"); suggestion.append(hint, weatherLink);
+      const markers = buttons.map(b => {
+      const p = b.parentElement.querySelector(".upgrade-insight"), marker = document.createElement("span"), details = document.createElement("details");
+      marker.className = "foot-best"; details.className = "foot-details"; details.innerHTML = "<summary>Details</summary>";
+      p.before(marker, details); details.append(p); const assumption = document.createElement("small"); assumption.textContent = "Estimates assume current weather and boost and constant income on foot."; details.append(assumption); return marker;
+      });
+      function updateShopGuide() {
+        balance.textContent = fmt(spendableCoins()) + " StrideCoin";
+        const riding = !!(state.car || state.roadScooter || state.scooter || earlySpeed());
+        note.textContent = "On foot only" + (riding ? " · These upgrades improve your next walk (and scooter charging), not your ride speed." : " · Upgrades improve your walking speed.");
+        const now = Date.now(), next = (Math.floor(now / 90000) + 1) * 90000, weather = weatherAt(next);
+        const offer = !riding && ((weather === "rain" && !state.rainJacket) || (weather === "snow" && !state.winterCoat));
+        suggestion.hidden = !offer; if (offer) { hint.textContent = (weather === "rain" ? "Rain" : "Snow") + " in " + Math.ceil((next - now) / 1000) + "s · " + (weather === "rain" ? "Jacket reduces slowdown from 25% to 5%. " : "Coat reduces slowdown from 40% to 10%. ");  }
+        const best = Math.min(...buttons.map((b,i) => state.levels[i] >= (i === 0 ? 100 : 500) || gain(i) <= 0 ? Infinity : cost(i) / gain(i)));
+        buttons.forEach((b,i) => { const q = bundle(i), max = state.levels[i] >= (i === 0 ? 100 : 500); markers[i].textContent = !max && Number.isFinite(best) && cost(i) / gain(i) === best ? "Best value on foot" : ""; const small = b.querySelector(".info > small"); if (small && !max) { const g = bulkGain(i, q.count); small.textContent = "Lv " + state.levels[i] + " · Buy " + q.count + " · +" + gainText(g) + " m/s" + (spendableCoins() < q.total ? " · Short ~" + ((q.total - spendableCoins()) >= 1000 ? fmt(q.total - spendableCoins()) : Math.ceil((q.total - spendableCoins()) * 100) / 100) + " coins" : ""); } });
+        [$("foot-speed").parentElement, [...document.querySelectorAll("h3")].find(e => e.textContent === "Vehicles"), document.querySelector('section[aria-label="Weather clothing shop"]'), $("boost-card")].forEach(e => { if (e) e.style.scrollMarginTop = (nav.offsetHeight + 12) + "px"; });
+
+      }
+      const previous = render; render = function(...args) { previous(...args); updateShopGuide(); }; render(); setInterval(updateShopGuide, 1000);
+      })();
+      </script>
+
+<style>.recap{color:#173e3d}body.dark-mode .recap{background:#29423d;color:#eef7ef}.recap button{min-height:44px;margin-top:8px}.prestige-panel .run-distance{font-size:13px}</style>
+<script>
+(() => {
+const prestige = document.querySelector(".prestige-panel");
+const runDistance = document.createElement("p"); runDistance.className = "run-distance"; prestige.querySelector(".prestige-progress").after(runDistance);
+function updatePrestigePreview() {
+const d = Math.max(0, Number(state.distance) || 0), n = Math.max(0, Number(state.prestige) || 0), ready = d >= 1000000;
+prestige.querySelector(".prestige-progress").textContent = Math.min(1000, Math.floor(d / 1000)).toLocaleString("en-US") + " / 1,000 km" + (ready ? " · Ready" : "");
+prestige.querySelector(".prestige-status").textContent = "Prestige " + n + " · Distance income +" + (n * 25) + "% → +" + ((n + 1) * 25) + "% after reset";
+runDistance.textContent = ready ? "Actual run distance: " + fmt(d / 1000) + " km" : "";
+}
+const previous = render; render = function(...args) { previous(...args); updatePrestigePreview(); }; updatePrestigePreview();
+if (window.strideRecap) {
+const r = window.strideRecap, before = Math.floor(Math.max(0, r.beforeCoins)), after = Math.floor(Math.max(0, r.beforeCoins + r.coinsEarned));
+const owned = vehicleOwned(), unlocks = [window.earlyVehicleOffer(), window.futureVehicleOffer()];
+if (owned.bicycle && !owned.scooter && state.levels[0] >= 15) unlocks.push({key:"scooter", name:"Electric scooter", cost:scooterCost, speed:scooterPace(0), button:scooterButton});
+const unlock = unlocks.filter(x => x && x.cost > before && x.cost <= after && x.speed > Math.max(runningPace(), pace())).sort((a,b) => b.speed - a.speed)[0];
+if (unlock) {
+  const recap = document.querySelector(".recap"), link = document.createElement("button"); link.type = "button"; link.textContent = "View newly affordable " + unlock.name + " · " + fmt(unlock.cost);
+  recap.dataset.meaningfulUnlock = "true";
+  link.onclick = () => { document.querySelector('.game-nav button[data-target="shop"]').click(); if (!vehicleOwned()[unlock.key]) { unlock.button.scrollIntoView({block:"center"}); unlock.button.focus(); } }; recap.append(document.createElement("br"), link);
+  const prior = render; render = function(...args) { prior(...args); if (vehicleOwned()[unlock.key]) link.hidden = true; };
+  }
+  const candidates = upgrades.map((u, i) => ({i, price: cost(i), value: gain(i)})).filter(x => state.levels[x.i] < (x.i === 0 ? 100 : 500) && x.price > before && x.price <= after && x.value > 0).sort((a, b) => b.value / b.price - a.value / a.price);
+if (!unlock && candidates.length) {
+const choice = candidates[0], recap = document.querySelector(".recap"), link = document.createElement("button"); link.type = "button"; link.textContent = "View newly affordable " + upgrades[choice.i].name + " · " + fmt(choice.price) + " (1x, Lv " + state.levels[choice.i] + ", on foot)";
+link.onclick = () => { document.querySelector('.game-nav button[data-target="shop"]').click(); buyChoice.value = "1"; render(); buttons[choice.i].scrollIntoView({block:"center"}); buttons[choice.i].focus(); }; recap.append(document.createElement("br"), link);
+const initialLevel = state.levels[choice.i], initialPrestige = state.prestige, prior = render; render = function(...args) { prior(...args); if (state.levels[choice.i] !== initialLevel || state.prestige !== initialPrestige || cost(choice.i) !== choice.price) link.hidden = true; };
+}
+}
+})();
+</script>
+<style>.motion-context{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}.motion-fence,.motion-rail,.motion-shadow,.motion-clouds,.space-context{position:absolute;pointer-events:none}.motion-fence{left:0;right:0;bottom:29px;height:18px;background:repeating-linear-gradient(90deg,transparent 0 37px,#6b8278 38px 41px,transparent 42px 72px);border-bottom:2px solid #6b8278;opacity:.6;animation:motion-pass var(--road-time,3s) linear infinite;animation-play-state:var(--road-play,running)}.motion-rail{display:none;left:0;right:0;bottom:18px;height:12px;border-top:3px solid #435b58;border-bottom:3px solid #435b58;background:repeating-linear-gradient(90deg,#8e6c51 0 8px,transparent 8px 28px);animation:motion-pass var(--road-time,3s) linear infinite;animation-play-state:var(--road-play,running)}.motion-shadow{display:none;bottom:24px;left:38%;width:24%;height:8px;border-radius:50%;background:#173e3d55}.motion-clouds{display:none;inset:12px -40% 44px;background:radial-gradient(ellipse at 20% 40%,#fff9 0 7%,transparent 7.5%),radial-gradient(ellipse at 63% 65%,#fff8 0 8%,transparent 8.5%);animation:motion-pass 8s linear infinite}.space-context{inset:0;opacity:0;background:radial-gradient(circle at 16% 18%,#fff 0 1px,transparent 2px),radial-gradient(circle at 74% 26%,#fff 0 1px,transparent 2px),radial-gradient(circle at 48% 12%,#cde 0 1px,transparent 2px),linear-gradient(#132c48,#41637a);transition:opacity .7s}.space-context:after{content:"";position:absolute;left:-30%;right:-30%;bottom:-75%;height:100%;border-radius:50% 50% 0 0;background:#608e8d;border-top:6px solid #b4ded8}.scene[data-tier="train"] .motion-rail{display:block}.scene[data-tier="train"] .motion-fence{bottom:35px}.scene[data-tier="train"] .future-art{transform:translateX(-50%) scaleX(1.25)!important}.scene[data-tier="scooter"] .motion-shadow,.scene[data-tier="roadScooter"] .motion-shadow,.scene[data-tier="car"] .motion-shadow{display:block}.scene[data-tier="jet"] .motion-clouds,.scene[data-tier="rocket"] .motion-clouds{display:block}.scene[data-tier="jet"] .future-art,.scene[data-tier="rocket"] .future-art{bottom:55px!important}.scene[data-tier="spacecraft"] .future-art svg{filter:drop-shadow(0 0 2px #17313e)}.scene[data-space="on"] .space-context{opacity:1}.scene[data-space="on"] .motion-fence,.scene[data-tier="jet"] .motion-fence,.scene[data-tier="rocket"] .motion-fence{opacity:.2}@keyframes motion-pass{to{background-position:-72px 0}}.scene[data-fx="off"] .motion-fence,.scene[data-fx="off"] .motion-rail,.scene[data-fx="off"] .motion-clouds{animation:none}@media (prefers-reduced-motion:reduce){.motion-fence,.motion-rail,.motion-clouds{animation:none!important}.space-context{transition:none}}</style>
+<script>(() => { const scene = document.querySelector(".scene"), context = document.createElement("div"); context.className = "motion-context"; context.setAttribute("aria-hidden","true"); context.innerHTML = '<div class="space-context"></div><div class="motion-clouds"></div><div class="motion-fence"></div><div class="motion-rail"></div><div class="motion-shadow"></div>'; scene.insertBefore(context, scene.querySelector(".ground")); const previous = render; render = function(...args) { previous(...args); const tier = state.car ? "car" : state.roadScooter ? "roadScooter" : state.scooter ? "scooter" : state.earlyMode || "foot"; scene.dataset.tier = tier; scene.dataset.space = tier === "spacecraft" && (!state.environment || state.environment === "auto") ? "on" : "off"; }; render(); })();</script>
+<style>.scene[data-tier="jet"] .future-art,.scene[data-tier="rocket"] .future-art{bottom:75px!important}.scene[data-tier="jet"] .future-art svg,.scene[data-tier="rocket"] .future-art svg{filter:drop-shadow(0 0 2px #17313e)}.scene[data-space="on"] .weather-sky,.scene[data-space="on"] .sun{visibility:hidden}</style>
+<style>button,select{min-width:44px;min-height:44px}summary{min-height:44px;box-sizing:border-box;padding-block:12px;cursor:pointer}</style>
+<style>body.dark-mode .upgrade[data-item] .info,body.dark-mode .upgrade[data-item] .info strong,body.dark-mode .upgrade[data-item] .info small{color:#eaf4ef!important}</style>
+<style>
+.compact-speed{margin:0 0 6px;padding:0 10px;border-radius:12px;background:#24443b;color:#eef7ef}.compact-speed-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}.compact-speed-row>span{font-size:12px;font-weight:800;letter-spacing:.05em}.compact-speed #speed-toggle{color:inherit;padding:2px 8px}.compact-speed #speed-detail{margin:0 0 8px}.primary-action{background:#b6dfc4!important;color:#173e3d!important;border:1px solid #71a97c!important;font-weight:800;flex:1}.benchmark-details,.recap-disclosure{margin:8px 0;font-size:13px}.recap-disclosure summary,.benchmark-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.notice.show{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(90%,440px);box-sizing:border-box;z-index:900}
+</style>
+<script>
+(() => {
+const scene = document.querySelector(".scene");
+const card = document.querySelector(".pace-card");
+const toggle = document.getElementById("speed-toggle");
+const speedDetail = document.getElementById("speed-detail");
+const compact = document.createElement("div");
+const row = document.createElement("div");
+const label = document.createElement("span");
+compact.className = "compact-speed"; compact.dataset.page = "run";
+row.className = "compact-speed-row";
+label.textContent = "CURRENT SPEED";
+row.append(label, toggle); compact.append(row, speedDetail);
+scene.before(compact);
+const benchmark = document.createElement("details");
+benchmark.className = "benchmark-details";
+benchmark.innerHTML = "<summary>Pace benchmark</summary>";
+card.append(benchmark);
+benchmark.append(card.querySelector(".pace-head"));
+benchmark.append(document.getElementById("next").parentElement);
+benchmark.append(document.getElementById("progress"));
+const recap = document.querySelector(".recap");
+const r = window.strideRecap;
+if (recap && r) {
+const disclosure = document.createElement("details");
+disclosure.className = "recap-disclosure";
+disclosure.dataset.page = "run";
+const summary = document.createElement("summary");
+summary.textContent = `Away ${r.elapsed >= 3600 ? Math.floor(r.elapsed / 3600) + "h " + Math.floor(r.elapsed % 3600 / 60) + "m" : r.elapsed >= 60 ? Math.floor(r.elapsed / 60) + "m " + Math.floor(r.elapsed % 60) + "s" : Math.floor(r.elapsed) + "s"} · +${Number(r.coinsEarned).toLocaleString("en-US", {maximumFractionDigits: 2})} coins · +${Math.floor(r.earned).toLocaleString("en-US")} m · Details`;
+disclosure.open = r.elapsed >= 30 || recap.dataset.meaningfulUnlock === "true";
+disclosure.append(summary, recap);
+card.after(disclosure);
+document.addEventListener("click", function onAction(e) {
+if (e.target.closest("button,a,input,select")) {
+disclosure.open = false;
+document.removeEventListener("click", onAction);
+}
+});
+}
+})();
+</script>
 </body>
 </html>
 
