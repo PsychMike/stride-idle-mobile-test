@@ -8,6 +8,7 @@
     />
     <meta name="theme-color" content="#f5f1e6" />
   <title>Idle Stride</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23173e3d'/%3E%3Ccircle cx='39' cy='15' r='7' fill='%23fff6d9'/%3E%3Cpath d='M35 25l-6 11 9 5 5 12M30 36l-10 14M34 29l10 4 7-5' fill='none' stroke='%23fff6d9' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='53' cy='53' r='4' fill='%23f6a34c'/%3E%3C/svg%3E">
     <style>
       :root {
         color-scheme: light;
@@ -1229,6 +1230,7 @@ function gain(i) { return bulkGain(i, 1); }
         );
         document.querySelectorAll(".shoe-body").forEach((e) => {
           e.setAttribute("d", t > 9 && t % 2 ? bodies[8] : bodies[k]);
+          if (e.closest(".shoe-preview")) e.setAttribute("stroke-width", "1.4");
           const sole = e.nextElementSibling,
             detail = sole.nextElementSibling;
           sole.style.display = l === 0 ? "none" : "";
@@ -1248,17 +1250,19 @@ function gain(i) { return bulkGain(i, 1); }
           l === 0 ? "Barefoot" : shoeName(t);
         if (l === 0) {
           s.style.setProperty("--shoe-color", "#173e3d");
-          s.style.setProperty("--shoe-detail", "#173e3d");
+          s.style.setProperty("--shoe-detail", "#526e69");
           document.querySelectorAll(".shoe-body").forEach((e) => {
             e.setAttribute(
               "d",
-              "M76 136 L80 136 Q80 140 84 141 L92 143 Q95 144 94 145 L76 145 Q74 144 76 136 Z",
+              "M76 136 L80 136 Q80 139 84 140 Q87 141 89 141 Q90 140 91 141 Q92 140 93 142 Q94 141 95 143 Q97 143 97 144 Q97 146 93 146 L77 146 Q74 146 74 144 Q74 141 76 139 Z",
             );
             e.nextElementSibling.setAttribute("d", "M76 145 Q85 146 94 145");
             e.nextElementSibling.nextElementSibling.setAttribute(
               "d",
               "M90 142 L90 144 M92 143 L92 145",
             );
+e.nextElementSibling.nextElementSibling.setAttribute("stroke-width", "0.7");
+        if (e.closest(".shoe-preview")) { e.setAttribute("d", "M74 141 C73 137 75 135 78 135 C81 135 83 134 85 133 C86 132 87 130 88 129 C87 127 88 126 89.5 126 C91 126 91.5 127.5 91.2 129 C91.6 127.3 92.5 126.7 93.5 127.2 C94.7 127.8 94.5 129.4 94 130.4 C95 129.3 96.2 129.6 96.5 130.5 C96.8 131.4 96 132.4 95.5 133 C96.5 132.3 97.6 133 97.5 133.9 C97.4 134.7 96.6 135.2 96 135.6 C97 135.2 97.7 136 97.4 136.8 C97 138 94.5 138 93 139 C90 141 88 142 85 143 C82 144 80 146 77 145.5 C75 145.2 74 143.5 74 141 Z"); e.setAttribute("stroke-width", "0.6"); e.nextElementSibling.nextElementSibling.setAttribute("d", "M89.5 129.5 l.5 1.5 M93 130 l-.4 1.5 M95 133 l-1 1 M96 135.6 l-1 1"); }
           });
         }
         document.getElementById("shoe-info").textContent =
@@ -2058,7 +2062,7 @@ document.getElementById("rain-gear").closest("section").classList.add("weather-g
 .bird-pass, .car-pass { position:absolute; left:100%; z-index:5; pointer-events:none; font-size:22px; animation:scene-pass 70s linear infinite; }
 .bird-pass { top:25%; display:none; } .scene[data-weather="clear"] .bird-pass { display:block; }
 .car-pass { bottom:10%; animation-duration:90s; animation-delay:20s; }
-.car-pass { width:220px; height:94px; bottom:14%; z-index:1; animation-name:car-cross; }
+.car-pass { width:110px; height:47px; bottom:19%; z-index:1; animation-name:car-cross; }
 .car-pass svg { display:block; width:100%; height:100%; }
 @keyframes car-cross { 0% { left:100%; opacity:1; } 16% { left:-230px; opacity:1; } 17%,100% { left:-230px; opacity:0; } }
 @keyframes scene-pass { 0% { left:100%; opacity:1; } 16% { left:-100px; opacity:1; } 17%,100% { left:-100px; opacity:0; } }
@@ -2889,8 +2893,12 @@ if (active) {
 runner.style.display = "none"; shoe.style.display = "none"; badge.textContent = active.icon;
 if (drawn !== active.key) {
 art.innerHTML = '<g fill="none" stroke="#30304a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' + (active.key === "bicycle" ? cyclist : stand) + rides[active.key] + '</g>';
+const faceY = active.key === "bicycle" ? 31 : 38, faceX = active.key === "bicycle" ? 86 : 80;
+art.querySelector("circle").insertAdjacentHTML("afterend", `<path class="early-nose" d="M${faceX+11} ${faceY-1} l4 3 -4 2 Z" stroke-width="1.4"/><circle cx="${faceX+6}" cy="${faceY-3}" r="1.7" fill="#173e3d" stroke="none"/>`);
+if (active.key === "bicycle") art.insertAdjacentHTML("beforeend", '<g class="early-wheel" stroke="#30304a" stroke-width="2"><path d="M25 123 H45 M35 113 V133"/></g><g class="early-wheel" stroke="#30304a" stroke-width="2"><path d="M112 123 H132 M122 113 V133"/></g>');
 drawn = active.key; }
 art.querySelector("circle").setAttribute("fill", runner.querySelector('circle[cx="84"]').getAttribute("fill") || "#fff6d9");
+art.querySelector(".early-nose").setAttribute("fill", art.querySelector("circle").getAttribute("fill"));
 $("pace").textContent = active.name; $("shoe-label").textContent = active.name;
 }
 };
@@ -2916,11 +2924,23 @@ state.scooter = state.roadScooter = state.car = false; save(); render();
 nextCarButton.after(buy);
 const scene = document.querySelector(".scene"), shoe = document.querySelector(".shoe-preview"), runner = document.querySelector("svg.runner");
 const art = document.createElement("div"), badge = document.createElement("div");
+art.className = "future-art";
 art.setAttribute("aria-hidden","true"); badge.setAttribute("aria-hidden","true");
 art.style.cssText = "position:absolute;z-index:2;left:50%;bottom:27px;transform:translateX(-50%);font-size:96px;line-height:1;display:none;pointer-events:none";
 scene.append(art);
 badge.style.cssText = "position:absolute;z-index:2;top:52px;left:17px;width:78px;height:56px;background:#fff9;border-radius:12px;display:none;place-items:center;font-size:32px;pointer-events:none";
 shoe.after(badge);
+const drawings = {
+train: `<path d="M18 101 Q18 91 32 91 H110 Q136 91 149 108 V121 H18 Z" fill="#dbe5d5"/><path d="M28 96 H76 V108 H28 Z M82 96 H122 Q132 97 139 108 H82 Z" fill="#96bec1"/><path d="M18 116 H149" stroke="#efaa66" stroke-width="5"/><g class="future-wheel"><circle cx="42" cy="124" r="7" fill="#173e3d"/><path d="M42 119 V129 M37 124 H47" stroke="#fff6d9" stroke-width="1.5"/></g><g class="future-wheel"><circle cx="124" cy="124" r="7" fill="#173e3d"/><path d="M124 119 V129 M119 124 H129" stroke="#fff6d9" stroke-width="1.5"/></g>`,
+jet: `<path d="M12 78 Q32 72 72 72 L58 54 L67 52 L94 71 H126 Q145 71 153 78 Q145 84 126 84 H96 L76 99 L65 98 L74 84 H27 Z" fill="#dbe5d5"/><path d="M95 71 Q101 56 112 58 Q121 59 126 71 Z" fill="#96bec1"/>`,
+rocket: `<path class="future-flame" d="M39 72 Q18 75 8 80 Q18 86 39 89 Z" fill="#efaa66"/><path d="M45 70 L30 56 L34 80 L30 104 L45 90" fill="#e88665"/><path d="M38 67 Q91 50 126 66 L151 80 L126 94 Q91 110 38 93 Z" fill="#e4e9dc"/><circle cx="95" cy="80" r="11" fill="#96bec1"/>`,
+spacecraft: `<path d="M53 84 Q53 56 80 55 Q107 56 107 84 Z" fill="#96bec1"/><ellipse cx="80" cy="89" rx="65" ry="15" fill="#b7d0bd"/><path d="M23 89 H137" stroke="#608e81"/><circle cx="42" cy="92" r="3" fill="#efaa66"/><circle cx="118" cy="92" r="3" fill="#efaa66"/>`
+};
+const heads = {train:[108,102], jet:[110,66], rocket:[95,80], spacecraft:[80,71]};
+function futureMarkup(key) {
+const [x,y] = heads[key];
+return `<svg viewBox="0 0 160 160" aria-hidden="true">${drawings[key]}<g transform="translate(${x} ${y})"><circle class="future-face" r="7" fill="#273342"/><path class="future-face" d="M5 -1 L10 1 L5 3 Z" fill="#273342"/><circle cx="3" cy="-2" r="1.2" fill="#173e3d" stroke="#fff" stroke-width=".5"/></g></svg>`;
+}
 let wasFuture = false; const previousRender = render;
 render = function() {
 if (wasFuture) { runner.style.display = ""; shoe.style.display = ""; }
@@ -2943,7 +2963,11 @@ wasFuture = !!active; art.style.display = active ? "block" : "none";
 badge.style.display = active ? "grid" : "none";
 if (active) {
 runner.style.display = "none"; shoe.style.display = "none";
-art.textContent = badge.textContent = active.icon;
+badge.textContent = active.icon;
+if (art.dataset.mode !== active.key) art.innerHTML = futureMarkup(art.dataset.mode = active.key);
+art.style.width = art.style.height = "160px";
+art.style.bottom = active.key === "train" ? "14px" : "27px";
+art.querySelectorAll(".future-face").forEach(e => e.setAttribute("fill", runner.querySelector('circle[cx="84"]')?.getAttribute("fill") || "#273342"));
 $("pace").textContent = active.name; $("shoe-label").textContent = active.name;
 }
 };
@@ -2979,7 +3003,14 @@ b.setAttribute("aria-pressed", String(choices[i][0] === state.environment));
 render();
 })();
 </script>
-<style>.travel-choices button:disabled{opacity:.5;cursor:not-allowed}</style>
+<style>.travel-choices button:disabled{opacity:.5;cursor:not-allowed}
+  .future-art svg { display:block; width:100%; height:100%; }
+  @keyframes future-wheel-spin { to { transform:rotate(360deg); } }
+  @keyframes future-float { 50% { transform:translateY(-4px); } }
+  @keyframes future-flame-flicker { to { transform:scaleX(.75); opacity:.7; } }
+  @media (prefers-reduced-motion:no-preference) { .future-art .future-wheel, .early-wheel { transform-box:fill-box; transform-origin:center; animation:future-wheel-spin .7s linear infinite; } }
+  @media (prefers-reduced-motion:no-preference) { .future-art:not([data-mode="train"]) svg { animation:future-float 2s ease-in-out infinite; } .future-art .future-flame { transform-box:fill-box; transform-origin:right center; animation:future-flame-flicker .25s ease-in-out infinite alternate; } }
+</style>
 </body>
 </html>
 
