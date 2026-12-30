@@ -818,6 +818,7 @@
       } catch (e) {
         storageOK = false;
       }
+const initialAchievementProgress = { distance: state.distance, awarded: state.awarded };
 let unlimitedTestCoins = false;
 function spendableCoins() { return unlimitedTestCoins ? Number.MAX_VALUE : state.coins; }
 function spendCoins(cost) { if (!unlimitedTestCoins) state.coins -= cost; }
@@ -831,11 +832,13 @@ if (state.levels[0] > 100) { state.legacyShoeLevel = state.levels[0]; state.leve
           total += upgrades[0].gain * Math.pow(1.15, n) * shoeBoost(n);
         return total;
       }
-function upgradeUnits(n) { return n + Math.max(0, n - 9) + 2 * Math.max(0, n - 24) + 4 * Math.max(0, n - 49) + 8 * Math.max(0, n - 99); }
-function runningPace() { return 1 + (77 * upgradeUnits(Math.min(100, state.levels[0])) + 66 * upgradeUnits(Math.min(500, state.levels[1])) + 55 * upgradeUnits(Math.min(500, state.levels[2]))) / 80390; }
+function upgradeUnits(n) { n = Math.max(0, Math.floor(n || 0)); let sum = 0, start = 0, scale = 27 / Math.LN2; for (const t of [10, 25, 50, 100]) { const end = Math.min(n, t - 1); sum += scale * Math.log((end + 1) / (start + 1)); if (n < t) return sum; scale *= 2 * Math.log(t / (t - 1)) / Math.log((t + 1) / t); start = t - 1; } return sum + scale * Math.log((n + 1) / (start + 1)); }
+
+function runningPace() { return 1 + (77 * upgradeUnits(Math.min(100, state.levels[0])) + 66 * upgradeUnits(Math.min(500, state.levels[1])) + 55 * upgradeUnits(Math.min(500, state.levels[2]))) / 21705.3; }
 
 
-      function milestoneGrowth(n, r) { let total = 1, gain = r - 1; for (let level = 1; level <= n; level++) { if (level > 1) gain *= [10, 25, 50, 100].includes(level) ? 2 : r; total += gain; } return total; }
+    function milestoneGrowth(n, r) { return 1 + (r - 1) * upgradeUnits(n) / 27; }
+
     function scooterPace() {
         return 7 + 0.01 * upgradeUnits(state.batteryLevels[0]);
       }
@@ -1080,7 +1083,7 @@ pace = function() {
       }
     function cost(i, level = state.levels[i]) { return Math.ceil(upgrades[i].base * Math.pow(1.14, Math.min(level, 100)) * Math.pow(1.01, Math.max(0, level - 100))); }
 
-function bulkGain(i, count) { const n = state.levels[i], end = Math.min(n + count, i === 0 ? 100 : 500); return [77, 66, 55][i] * Math.max(0, upgradeUnits(end) - upgradeUnits(n)) / 80390; }
+function bulkGain(i, count) { const n = state.levels[i], end = Math.min(n + count, i === 0 ? 100 : 500); return [77, 66, 55][i] * Math.max(0, upgradeUnits(end) - upgradeUnits(n)) / 21705.3; }
 function gain(i) { return bulkGain(i, 1); }
 
       function reward() { if (state.car === true || state.roadScooter === true || (state.scooter === true && !state.charging)) return;
@@ -1933,6 +1936,37 @@ grid.insertAdjacentHTML("beforebegin","<h3>Distance</h3>");
 grid.insertAdjacentHTML("afterend",'<h3>Speed</h3><div class="medal-grid speed-medals"></div>');
 const speedGrid = panel.querySelector(".speed-medals");
 const speedMedals = [["&#127939;","First Jog",2.5],["&#128095;","Fast Feet",5],["&#128168;","Sprinter",10],["&#128293;","Blazing Pace",20],["&#9889;","Speed Demon",40],["&#128640;","Warp Rider",80]];
+const popupStyle = document.createElement("style");
+popupStyle.textContent = ".achievement-popup{position:fixed;z-index:1000;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:#f8f3ed;color:#173e3d;border:2px solid #71a97c;border-radius:18px;padding:16px;box-shadow:0 8px 30px #173e3d55;text-align:center}.achievement-popup[hidden]{display:none}.achievement-popup small,.achievement-popup strong{display:block}.achievement-popup small{font-weight:800;letter-spacing:.08em;color:#43836e}.achievement-popup strong{font-size:20px}.achievement-popup p{margin:6px 0 12px}.achievement-popup .popup-icon{font-size:32px}.achievement-popup button{background:#285c50;color:white;border:0;border-radius:12px;padding:10px 22px;font:inherit;font-weight:700;cursor:pointer}body.dark-mode .achievement-popup{background:#263d32;;color:#eef7ef;border-color:#90c69b}body.dark-mode .achievement-popup small{color:#add8bf}";
+document.head.append(popupStyle);
+const achievementPopup = document.createElement("aside");
+achievementPopup.className = "achievement-popup";
+achievementPopup.hidden = true;
+const ap = achievementPopup;
+ap.innerHTML = '<div aria-live="polite"><div class="popup-icon" aria-hidden="true"></div><small>Achievement unlocked</small><strong></strong><p></p></div><button type="button">Got it</button>';
+document.body.append(ap);
+function popupQueue() { if (!Array.isArray(state.achievementPopupQueue)) state.achievementPopupQueue = []; return state.achievementPopupQueue; }
+function popupItem(id) { return typeof id === "string" && /^[ds]\d+$/.test(id) ? (id[0] === "d" ? medals : speedMedals)[Number(id.slice(1))] : null; }
+let shownAchievement = "", seenDistance = initialAchievementProgress.distance, seenAwarded = initialAchievementProgress.awarded;
+function showAchievementPopup() {
+const q = popupQueue(); while (q.length && !popupItem(q[0])) q.shift();
+const id = q[0] || "", item = popupItem(id);
+ap.hidden = !item;
+ap.querySelector("button").textContent = q.length > 1 ? "Next (" + (q.length - 1) + " more)" : "Got it";
+if (id === shownAchievement) return;
+shownAchievement = id; if (!item) return;
+ap.querySelector(".popup-icon").innerHTML = item[0];
+ap.querySelector("strong").textContent = item[1];
+ap.querySelector("p").textContent = (id[0] === "d" ? "Travel " + item[3] + " total" : "Reach " + item[2] + " m/s base pace") + " · +1% speed";
+}
+ap.querySelector("button").onclick = () => { popupQueue().shift(); save(); showAchievementPopup(); };
+function checkAchievementPopups() {
+const d = Number(state.distance) || 0, a = Number(state.awarded) || 0, q = popupQueue(); let added = false;
+medals.forEach((m,i) => { if (seenDistance < m[2] && d >= m[2]) { q.push("d" + i); added = true; } });
+speedMedals.forEach((m,i) => { if (seenAwarded <= i && a > i) { q.push("s" + i); added = true; } });
+seenDistance = d; seenAwarded = a; if (added) save(); showAchievementPopup();
+}
+checkAchievementPopups(); setInterval(checkAchievementPopups, 250);
 speedMedals.forEach(([icon,name,goal],i) => {
 const b = document.createElement("button"); b.type = "button"; b.innerHTML = '<span>'+icon+'</span><b>'+name+'</b><small></small>';
 b.onclick = () => { detail.textContent = name + ": Reach " + goal + " m/s base pace (before weather, achievements and boosts). " + (state.awarded > i ? "Unlocked" : "Locked") + " · +1% speed"; };
@@ -2127,7 +2161,7 @@ if (next) sleeve.lastElementChild.setAttribute("stroke", next === "rain" ? "#ffd
   panel.innerHTML = '<div class="endurance-head"><span>Endurance</span><span class="endurance-value"></span></div><div class="endurance-track" role="progressbar" aria-label="Endurance" aria-valuemin="0" aria-valuemax="100"><span></span></div><small></small>';
   document.querySelector(".pace-card").after(panel);
   const track = panel.querySelector(".endurance-track");
-  function updateEndurance() {
+  function updateEndurance() { panel.hidden = state.car === true || state.roadScooter === true || (state.scooter === true && !state.charging);
     const cap = enduranceCap(), energy = Number(state.endurance);
     const pct = Number.isFinite(energy) ? Math.max(0, Math.min(100, Math.round(energy / cap * 100))) : 100;
     track.setAttribute("aria-valuenow", pct);
@@ -2184,7 +2218,7 @@ render();
 </style>
 <script>
 (() => {
-const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car. Gains double at levels 10, 25, 50, and 100.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
+const garage = document.createElement("div"); garage.className = "car-garage"; garage.innerHTML = '<h2>Car upgrades</h2><p>Upgrades carry over to each car. Gains taper between milestones and double at levels 10, 25, 50, and 100.</p><button type="button" class="car-tune"></button><button type="button" class="car-tune"></button>'; nextCarButton.after(garage);
 const tuneButtons = garage.querySelectorAll("button"), tuneNames = ["Engine tune", "Fuel tank"], tuneDetails = ["Base gain: +0.1% stock speed", "Base gain: +20% driving time"], tuneCosts = [3000000, 5000000];
 function tuneBundle(i) { const level = carTuneLevel(i), target = Math.max(0, Math.min(100 - level, buyChoice.value === "Max" ? 100 : Number(buyChoice.value))); let count = 0, total = 0; while (count < target) { const next = tuneCosts[i] * 2 ** (level + count); if (buyChoice.value === "Max" && total + next > spendableCoins()) break; total += next; count++; } return count === 0 && target > 0 ? {count: 1, total: tuneCosts[i] * 2 ** level} : {count, total}; }
 tuneButtons.forEach((button, i) => button.addEventListener("click", () => { advance(); const q = tuneBundle(i), before = carSpec(); if (state.car !== true || !q.count || spendableCoins() < q.total) { render(); return; } state.carTuning = [carTuneLevel(0), carTuneLevel(1)]; spendCoins(q.total); state.carTuning[i] += q.count; if (i === 1 && state.carFueling) state.carPhase += carSpec().drive - before.drive; save(); render(); }));
@@ -2193,7 +2227,7 @@ garage.hidden = state.car !== true;
 tuneButtons.forEach((b, i) => {
 const level = carTuneLevel(i), q = tuneBundle(i), cost = q.total;
 b.disabled = level >= 100 || spendableCoins() < cost;
-b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + tuneDetails[i] + '</small></span><b>' + (level >= 100 ? 'MAX' : String("Buy ") + q.count + " · " + fmt(cost) + " StrideCoin") + '</b>';
+b.innerHTML = '<span><strong>' + tuneNames[i] + ' - Level ' + level + '/100</strong><small>' + (level >= 100 ? "Max level" : "Gain: +" + fixed((upgradeUnits(level + q.count) - upgradeUnits(level)) * (i === 0 ? 0.1 : 20)) + "% " + (i === 0 ? "stock speed" : "driving time")) + '</small></span><b>' + (level >= 100 ? 'MAX' : String("Buy ") + q.count + " · " + fmt(cost) + " StrideCoin") + '</b>';
 });
 }
 const garageRender = render; render = function() { garageRender(); updateGarage(); }; render();
@@ -2471,6 +2505,38 @@ startAudio();
 const before = spendableCoins(), nav = !!b.closest(".game-nav"), boost = /boost|2x/i.test(b.textContent);
 setTimeout(() => effect(spendableCoins() < before ? "buy" : boost ? "boost" : nav ? "nav" : "tap"), 0);
 }, true);
+// Contextual scene effects share the existing FX bus and volume setting.
+function sceneSweep(from, to, duration, type, peak, delay = 0) {
+const t = ctx.currentTime + .01 + delay, o = ctx.createOscillator(), g = ctx.createGain();
+o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + duration);
+g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + duration);
+o.connect(g); g.connect(fxBus); o.start(t); o.stop(t + duration + .02);
+}
+const soundScene = document.querySelector(".scene"), soundBird = document.querySelector(".bird-pass"), soundCar = document.querySelector(".car-pass");
+let birdSeen = false, carSeen = false, nextStep = 0, nextMotor = 0;
+function inSoundScene(e) {
+if (!e || !soundScene) return false;
+const r = e.getBoundingClientRect(), p = soundScene.getBoundingClientRect(), s = getComputedStyle(e)
+return s.display !== "none" && s.visibility === "visible" && Number(s.opacity) > 0 && r.right > p.left && r.left < p.right;
+}
+setInterval(() => {
+const page = soundScene && soundScene.closest("[data-page]"), visible = page && !page.hidden && !document.hidden;
+const bird = visible && inSoundScene(soundBird), car = visible && inSoundScene(soundCar);
+if (visible && ctx && ctx.state === "running" && levels.fx) {
+const now = Date.now();
+if (bird && !birdSeen) { sceneSweep(1400, 800, .13, "triangle", .2); sceneSweep(900, 1500, .12, "triangle", .16, .15); }
+if (car && !carSeen) sceneSweep(180, 65, .8, "sawtooth", .12);
+const motor = state.car ? !state.carFueling : state.roadScooter ? !state.roadFueling : state.scooter && !state.charging;
+if (motor && now >= nextMotor) {
+const pitch = state.car ? 70 : state.roadScooter ? 95 : 180;
+sceneSweep(pitch, pitch * 1.12, .7, "sawtooth", .04); nextMotor = now + 800;
+}
+if (!state.car && !state.roadScooter && (!state.scooter || state.charging) && now >= nextStep) {
+sceneSweep(110, 45, .12, "sine", .2); nextStep = now + Math.max(260, Math.min(800, 650 / Math.sqrt(Math.max(.5, runningPace()))));
+}
+}
+birdSeen = bird; carSeen = car;
+}, 200);
 let lastBonus = baseRouteSpeed();
 setInterval(() => { const bonus = baseRouteSpeed(); if (bonus > lastBonus) effect("award"); lastBonus = bonus; }, 1000);
 })();
@@ -2725,6 +2791,39 @@ car.style.opacity = "0"; requestAnimationFrame(trafficFrame);
   render();
 })();
 </script>
+<style>main > [data-page="run"][hidden] { display:block !important; position:absolute !important; left:-10000px !important; width:min(100%, 520px); visibility:hidden !important; pointer-events:none !important; } .game-nav { grid-template-columns:repeat(6,minmax(0,1fr)); } .stride-stats { margin:16px 0; padding:18px; border-radius:18px; background:#e6f1e9; color:#173e3d; } .stride-stats h2 { margin:0 0 12px; } .stride-stats dl { display:grid; grid-template-columns:1fr auto; gap:10px 16px; margin:0; } .stride-stats dt { font-weight:600; } .stride-stats dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; } body.dark-mode .stride-stats { background:#263d32; color:#eef7ef; }.game-nav { grid-template-columns:repeat(2,minmax(0,1fr)) minmax(66px,1.55fr) repeat(3,minmax(0,1fr)) !important; } .game-nav button { min-width:0; white-space:normal !important; overflow-wrap:anywhere; font-size:10px !important; line-height:1.1; }</style>
+<script>(() => {
+const main = document.querySelector("main"), nav = document.querySelector(".game-nav");
+const panel = document.createElement("section"); panel.className = "stride-stats"; panel.dataset.page = "stats"; panel.hidden = true; panel.innerHTML = '<h2>Stats</h2><dl></dl>'; main.appendChild(panel);
+const button = document.createElement("button"); button.type = "button"; button.dataset.target = "stats"; button.textContent = "Stats"; nav.appendChild(button);
+function updateStats() {
+if (panel.hidden) return;
+const now = Date.now(), mode = state.car ? (state.carFueling ? "Car (fueling)" : "Car") : state.roadScooter ? (state.roadFueling ? "Road scooter (fueling)" : "Road scooter") : state.scooter ? (state.charging ? "On foot (carrying scooter)" : "Electric scooter") : "On foot";
+const test = document.querySelector("#test-double-speed"), speed = Math.max(0, pace() * weatherFactor(now) * routeSpeed() * boostMultiplier(now) * (test && test.checked ? 2 : 1));
+const rows = [
+["Run distance", fmt(state.distance) + " m"], ["StrideCoin", fmt(state.coins)], ["Travel mode", mode],
+["Travel speed", fixed(speed) + " m/s"], ["Base foot speed", fixed(runningPace()) + " m/s"],
+["Prestige", fmt(Number(state.prestige) || 0)], ["Distance income bonus", "+" + fmt(25 * (Number(state.prestige) || 0)) + "%"],
+["Cardio time", fmt(Number(state.cardioSeconds) || 0) + " s"], ["Shoe upgrade", "Level " + state.levels[0]],
+["Stride length", "Level " + state.levels[1]], ["Caffeine intake", "Level " + state.levels[2]]];
+panel.querySelector("dl").innerHTML = rows.map(([label, value]) => "<dt>" + label + "</dt><dd>" + value + "</dd>").join("");
+}
+nav.addEventListener("click", () => setTimeout(updateStats, 0)); setInterval(updateStats, 1000);
+})();
+</script>
+<style>@media(max-width:500px){.car-tune{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important}.car-tune b{align-self:flex-start}}</style>
+<style>.weather-gear .upgrade,.vehicle-weather .upgrade{gap:12px}.weather-gear .upgrade>span:first-child,.vehicle-weather .upgrade>span:first-child{min-width:0;flex:1}.weather-gear .upgrade>span:last-child,.vehicle-weather .upgrade>span:last-child{box-sizing:border-box;flex:none;width:90px;padding:9px 8px;border-radius:11px;background:#285c50;color:#fff;text-align:center;white-space:normal;font-size:11px;font-weight:850;line-height:1.2}.weather-gear .upgrade:disabled>span:last-child,.vehicle-weather .upgrade:disabled>span:last-child{background:#e8eee9;color:#536e61}@media(max-width:420px){.weather-gear .upgrade,.vehicle-weather .upgrade{flex-direction:column;align-items:flex-start}.weather-gear .upgrade:before{top:12px;transform:none}}</style>
+<style>body.dark-mode .weather-gear .upgrade>span:last-child{color:#fff}body.dark-mode .weather-gear .upgrade:disabled>span:last-child{color:#536e61}</style>
+<style>
+.vehicle-weather .upgrade strong::before,.car-tune strong::before{float:left;display:block;width:32px;height:32px;margin:0 8px 0 0;border-radius:10px;text-align:center;line-height:32px;font:400 18px/32px "Segoe UI Emoji",sans-serif}
+.vehicle-weather .upgrade:nth-of-type(odd) strong::before{content:"\1F327";background:#cbdfe0}
+.vehicle-weather .upgrade:nth-of-type(even) strong::before{content:"\2744\FE0F";background:#d5ddea}
+.car-tune:nth-of-type(1) strong::before{content:"\2699\FE0E";background:#d8e5d0;color:#285e50;font:22px/32px serif}
+.car-tune:nth-of-type(2) strong::before{content:"\26FD";background:#f0dfc7}
+#boost-card>div:first-child>strong::before{content:"\26A1";margin-right:6px}
+.vehicle-weather .upgrade>span:first-child,.car-tune>span:first-child{position:relative;padding-left:40px;min-height:32px;box-sizing:border-box;max-width:100%}
+.vehicle-weather .upgrade strong::before,.car-tune strong::before{position:absolute;left:0;top:0;float:none;margin:0}
+</style>
 </body>
 </html>
 
