@@ -3275,7 +3275,7 @@ render();
           }); const level = Math.max(0, Math.min(3, Number.isInteger(state.carTier) ? state.carTier : 0)), offer = carOffers[level], showCar = key === "car" && vehicleOwned().car && offer;
                   nextCarButton.style.display = showCar ? "" : "none";
         if (showCar) { nextCarButton.dataset.quote = JSON.stringify([level, offer.cost, 1]); nextCarButton.disabled = spendableCoins() < offer.cost; nextCarButton.innerHTML = '<span class="icon">🚗</span><span class="info"><strong>' + offer.name + '</strong><small>' + fixed(offer.speed) + ' m/s • drives ' + (offer.drive / 60) + ' min, then stops 20 s for fuel</small></span><span class="price">' + fmt(offer.cost) + '<small>StrideCoin</small></span>'; }
-} const receipt = document.createElement("div"); receipt.setAttribute("role", "status"); receipt.style.cssText = "position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:100;max-width:90%;padding:8px;border-radius:10px;background:#b8dec9;color:#143b32;font-weight:700"; hint.after(receipt); const previous = render; render = (...args) => { previous(...args); updateShop(); batteryButtons.forEach(b => { b.style.background = b.disabled ? "#dce8df" : ""; b.style.color = b.disabled ? "#173b39" : ""; b.style.opacity = "1"; }); receipt.textContent = window.batteryReceiptUntil > Date.now() ? window.batteryReceipt : ""; receipt.hidden = !receipt.textContent; }; render(); })();
+} window.strideUpdateVehicleShop = updateShop; const receipt = document.createElement("div"); receipt.setAttribute("role", "status"); receipt.style.cssText = "position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:100;max-width:90%;padding:8px;border-radius:10px;background:#b8dec9;color:#143b32;font-weight:700"; hint.after(receipt); const previous = render; render = (...args) => { previous(...args); updateShop(); batteryButtons.forEach(b => { b.style.background = b.disabled ? "#dce8df" : ""; b.style.color = b.disabled ? "#173b39" : ""; b.style.opacity = "1"; }); receipt.textContent = window.batteryReceiptUntil > Date.now() ? window.batteryReceipt : ""; receipt.hidden = !receipt.textContent; }; render(); })();
 </script>
 <script>
   (() => {
@@ -3374,8 +3374,8 @@ if (unlock) {
   const candidates = upgrades.map((u, i) => ({i, price: cost(i), value: gain(i)})).filter(x => state.levels[x.i] < (x.i === 0 ? 100 : 500) && x.price > before && x.price <= after && x.value > 0).sort((a, b) => b.value / b.price - a.value / a.price);
 if (!unlock && candidates.length) {
 const choice = candidates[0], recap = document.querySelector(".recap"), link = document.createElement("button"); link.type = "button"; link.textContent = "View newly affordable " + upgrades[choice.i].name + " · " + fmt(choice.price) + " (1x, Lv " + state.levels[choice.i] + ", on foot)";
-link.onclick = () => { document.querySelector('.game-nav button[data-target="shop"]').click(); buyChoice.value = "1"; render(); buttons[choice.i].scrollIntoView({block:"center"}); buttons[choice.i].focus(); }; recap.append(document.createElement("br"), link);
-const initialLevel = state.levels[choice.i], initialPrestige = state.prestige, prior = render; render = function(...args) { prior(...args); if (state.levels[choice.i] !== initialLevel || state.prestige !== initialPrestige || cost(choice.i) !== choice.price) link.hidden = true; };
+link.onclick = () => { document.querySelector('.game-nav button[data-target="run"]').click(); buyChoice.value = "1"; render(); window.strideFootProxy(choice.i).scrollIntoView({block:"center"}); window.strideFootProxy(choice.i).focus(); }; recap.append(document.createElement("br"), link);
+const initialLevel = state.levels[choice.i], initialPrestige = state.prestige, prior = render; render = function(...args) { prior(...args); link.hidden = state.car || state.roadScooter || state.scooter || (state.earlyMode && state.earlyMode !== "foot") || state.levels[choice.i] !== initialLevel || state.prestige !== initialPrestige || cost(choice.i) !== choice.price; };
 }
 }
 })();
@@ -3469,6 +3469,90 @@ window.strideConfirmPrestige = (() => {
   };
 })();
 </script>
+<style>.stride-no-vehicles{display:none!important}.travel-upgrades{margin-top:16px}.travel-upgrades h3{margin:0 0 8px}.travel-upgrades .upgrade{width:100%;margin:6px 0;min-height:48px}</style>
+<script>
+(() => {
+const panel = document.querySelector(".travel-controls");
+const box = panel.closest("details");
+const area = document.createElement("div");
+area.className = "travel-upgrades";
+area.innerHTML = "<h3>Current vehicle upgrades</h3><p></p>";
+const primary = document.querySelector(".pace-card .primary-action"); primary.after(area); area.style.cssText = "width:100%;margin:0";
+const note = area.querySelector("p");
+const mode = () => state.car ? "car" : state.roadScooter ? "roadScooter" : state.scooter ? "scooter" : state.earlyMode || "foot";
+const weather = [...document.querySelectorAll(".vehicle-weather .upgrade")];
+const entries = [
+...[2,1,0].map(i => ({src:buttons[i], key:"foot", foot:i})),
+...[$("rain-gear"),$("snow-gear")].map(src => ({src, key:"foot"})),
+...batteryButtons.map(src => ({src, key:"scooter", mechanical:true})),
+{src:nextCarButton, key:"car", mechanical:true},
+...weather.map((src,i) => ({src, key:["scooter","scooter","roadScooter","roadScooter","car","car"][i]}))
+];
+const quantity = document.createElement("label");
+quantity.textContent = "Quantity: ";
+const choice = buyChoice.cloneNode(true);
+choice.setAttribute("aria-label", "Upgrade quantity");
+quantity.append(choice); area.append(quantity);
+choice.addEventListener("change", () => { buyChoice.value = choice.value; render(); });
+const footQuote = i => { const q = bundle(i); return [state.levels[i], buyChoice.value, q.count, q.total].join("|"); };
+entries.forEach(e => {
+const b = document.createElement("button"); e.proxy = b;
+b.type = "button"; b.className = "upgrade"; area.append(b);
+b.addEventListener("click", () => {
+if (mode() !== e.key || b.disabled) return;
+if (e.foot !== undefined) {
+advance();
+if (footQuote(e.foot) !== b.dataset.quote) { render(); return; }
+const q = bundle(e.foot);
+if (buyChoice.value === "Max") {
+const opt = new Option("", String(q.count)); buyChoice.add(opt); buyChoice.value = opt.value;
+try { e.src.click(); } finally { opt.remove(); buyChoice.value = "Max"; render(); }
+} else e.src.click();
+return;
+}
+if (!e.mechanical) { e.src.click(); return; }
+const old = window.inspectedVehicle;
+try {
+window.inspectedVehicle = e.key; window.strideUpdateVehicleShop();
+if (!e.src.disabled && e.src.dataset.quote === b.dataset.quote) e.src.click();
+} finally { window.inspectedVehicle = old; render(); }
+});
+});
+function sync() {
+const current = mode(), old = window.inspectedVehicle;
+const owned = Object.values(vehicleOwned()).some(Boolean);
+box.classList.toggle("stride-no-vehicles", !owned);
+quantity.style.display = current === "scooter" || current === "foot" ? "" : "none";
+area.querySelector("h3").textContent = current === "foot" ? "On-foot upgrades" : "Current vehicle upgrades";
+choice.value = buyChoice.value;
+window.inspectedVehicle = current;
+window.strideUpdateVehicleShop();
+let shown = 0;
+entries.forEach(e => {
+const show = e.key === current &&
+(!e.mechanical || e.src.style.display !== "none");
+e.proxy.style.display = show ? "" : "none";
+if (!show) return;
+if (e.key === "foot" && e.foot === undefined) e.proxy.style.justifyContent = "space-between";
+shown++;
+const html = e.key === "foot" && e.foot === undefined ? e.src.innerHTML.replace(/ id="[^"]*"/g, ' class="price"') : e.src.innerHTML;
+if (e.proxy.innerHTML !== html) e.proxy.innerHTML = html;
+e.proxy.disabled = e.src.disabled;
+e.proxy.dataset.quote = e.foot !== undefined ? footQuote(e.foot) : (e.src.dataset.quote || "");
+});
+window.inspectedVehicle = old;
+window.strideUpdateVehicleShop();
+primary.style.display = shown ? "none" : ""; area.style.display = shown ? "" : "none";
+note.textContent = shown ? "" : "This vehicle has no upgrades.";
+}
+window.strideFootProxy = i => entries.find(e => e.foot === i).proxy;
+const prior = render;
+render = (...args) => { prior(...args); sync(); };
+render();
+})();
+</script>
+<style>.travel-upgrades select { min-height:44px; min-width:72px; font-size:16px; border-radius:8px; }</style>
+<style>.speed-head, #shoe-info, #shop > div:nth-child(-n+3), nav[aria-label="Shop categories"] > button:first-of-type { display:none !important; }</style>
 </body>
 </html>
 
